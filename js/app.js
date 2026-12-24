@@ -213,12 +213,343 @@ document.addEventListener("click",e=>{
   b.appendChild(s);setTimeout(()=>s.remove(),650);
 });
 
+/* ================= auth: email + password + Gmail code =================
+   Real accounts via Supabase Auth. Signing up sends a confirmation
+   code to the member's Gmail; the account only opens once that code
+   is typed back here, so nobody can enter with a fake email.
+   Login works two ways: email + password, or email + code. */
+const SUPABASE_URL="https://ekfjbzjshkintbntbuho.supabase.co";
+const SUPABASE_KEY="sb_publishable_xMkMRd2ouzOtQ3k4fHFsfA_FQYf5jxh";
+let sb=null;
+try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){sb=null}
+let currentUser=null;          /* signed-in Supabase user, or null */
+let intendedMode="member";     /* where to land after login */
+let intendedView="member";
+let authCtx={type:"signup",email:""};  /* signup | email | recovery */
+let suppressAuthProceed=false; /* password step: session exists briefly, code still required */
+/* Owner dashboard opens only for the account Supabase marks as owner
+   (app_metadata role, set server-side in the dashboard — a member
+   cannot grant it to themselves). */
+const isOwnerAccount=()=>{
+  if(!currentUser)return false;
+  const md=currentUser.app_metadata||{};
+  return md.role==="owner"||(Array.isArray(md.roles)&&md.roles.includes("owner"));
+};
+const OWNER_DENIED="هاد الحساب ماشي حساب صاحب الصالة. لوحة التحكم كتفتح غير لحساب صاحب الصالة المصرّح بيه.";
+let resendTimer=null,resendLeft=0;
+const authName=()=>currentUser?((currentUser.user_metadata||{}).full_name||""):"";
+const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+function authMsg(txt,kind){
+  const m=$("authMsg");m.textContent=txt||"";m.className=txt?(kind||"err"):"";
+  if(txt)m.scrollIntoView({block:"nearest",behavior:reduced?"auto":"smooth"});
+}
+function authBusy(btnId,busy,label){
+  const b=$(btnId);if(!b)return;
+  b.disabled=busy;
+  if(busy){b.dataset.label=b.textContent;b.textContent="كيتصيفط… صبر شوية ⏳"}
+  else if(label||b.dataset.label)b.textContent=label||b.dataset.label;
+}
+function authErrorText(err){
+  const m=((err&&err.message)||"").toLowerCase(),code=(err&&err.code)||"";
+  if(code==="invalid_credentials"||m.includes("invalid login"))return "الإيميل ولا كلمة السر غلط. تأكد منهم وعاود، ولا دخل بالكود اللي كيوصلك في Gmail.";
+  if(code==="user_already_exists"||m.includes("already registered"))return "هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود.";
+  if(m.includes("password should be")||code==="weak_password")return "كلمة السر قصيرة. خاصها على الأقل 6 حروف ولا أرقام.";
+  if(m.includes("rate limit")||m.includes("too many")||code==="over_email_send_rate_limit")return "تصيفطو بزاف ديال الإيميلات في وقت قصير. صبر شوية وعاود.";
+  if(m.includes("token")||m.includes("otp")||code==="otp_expired")return "الكود غلط ولا سالات الصلاحية ديالو. طلب كود جديد ودخلو بسرعة.";
+  if(m.includes("signups not allowed"))return "هاد الإيميل ما مسجلش عندنا بعد. قاد حساب جديد أولاً وغادي يوصلك كود التأكيد.";
+  if(m.includes("failed to fetch")||m.includes("network"))return "مشكل في الاتصال. تأكد من الإنترنت وعاود.";
+  return "وقع مشكل: "+((err&&err.message)||"عاود المحاولة");
+}
+function needSb(){
+  if(sb)return true;
+  authMsg("تعذر الاتصال بخدمة تسجيل الدخول. تأكد من الإنترنت وعاود تحميل الصفحة.");
+  return false;
+}
+const AUTH_TITLES={
+  login:["تسجيل الدخول","دخل بالإيميل وكلمة السر ديالك، ومن بعد غادي يوصلك كود في Gmail: دخلو باش تكمل الدخول."],
+  signup:["حساب جديد ★","قاد حسابك بالإيميل وكلمة سر من اختيارك، وغادي يوصلك كود التأكيد في Gmail."],
+  otp:["الدخول بالكود","بلا كلمة سر: دخل الإيميل ديالك وغادي يوصلك كود الدخول في Gmail."],
+  forgot:["نسيت كلمة السر؟","دخل الإيميل ديالك وغادي يوصلك كود في Gmail باش تقاد كلمة سر جديدة."]
+};
+function switchAuthTab(tab){
+  authMsg("");
+  $("codeStep").hidden=true;
+  ["login","signup","otp","forgot"].forEach(t=>$(t+"Form").hidden=t!==tab);
+  document.querySelectorAll("#authTabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
+  $("authTabs").style.display=tab==="forgot"?"none":"";
+  const t=AUTH_TITLES[tab];$("authTitle").textContent=t[0];$("authSub").textContent=t[1];
+  vibrate(10);
+  const first=$(tab==="login"?"liEmail":tab==="signup"?"suName":tab==="otp"?"otpEmail":"fpEmail");
+  if(first&&matchMedia("(min-width:760px)").matches)setTimeout(()=>first.focus(),80);
+}
+function openAuth(tab){
+  $("auth").classList.add("on");
+  document.body.style.overflow="hidden";
+  switchAuthTab(tab||"login");
+}
+function closeAuth(){
+  $("auth").classList.remove("on");
+  document.body.style.overflow="";
+  authMsg("");
+}
+function togglePw(id,btn){
+  const i=$(id),show=i.type==="password";
+  i.type=show?"text":"password";btn.textContent=show?"🙈":"👁";i.focus();
+}
+function showCodeStep(type,email,note){
+  authCtx={type,email};
+  ["login","signup","otp","forgot"].forEach(t=>$(t+"Form").hidden=true);
+  $("authTabs").style.display="none";
+  $("codeStep").hidden=false;
+  $("codeEmail").textContent=email;
+  $("newPassField").hidden=type!=="recovery";
+  $("authTitle").textContent=type==="recovery"?"كود تبديل كلمة السر":type==="email"?"كود الدخول":"تأكيد الإيميل ✉";
+  $("authSub").textContent=note||"دخل الكود اللي وصلك في Gmail باش نكملو.";
+  document.querySelectorAll("#codeBoxes input").forEach(i=>i.value="");
+  startResendCooldown();
+  setTimeout(()=>{const f=document.querySelector("#codeBoxes input");if(f)f.focus()},120);
+  vibrate([30,40,60]);
+}
+function backFromCode(){
+  clearInterval(resendTimer);
+  switchAuthTab(authCtx.type==="recovery"?"forgot":authCtx.type==="email"?"otp":"signup");
+}
+function startResendCooldown(){
+  clearInterval(resendTimer);resendLeft=60;
+  const b=$("resendBtn");
+  const paint=()=>{b.disabled=resendLeft>0;
+    b.textContent=resendLeft>0?"عاود صيفط الكود بعد "+resendLeft+" ثانية":"ما وصلنيش الكود — عاود صيفطو"};
+  paint();
+  resendTimer=setInterval(()=>{resendLeft--;if(resendLeft<=0)clearInterval(resendTimer);paint()},1000);
+}
+async function resendAuthCode(){
+  if(!needSb()||resendLeft>0)return;
+  const email=authCtx.email;authMsg("");
+  let r;
+  if(authCtx.type==="signup")r=await sb.auth.resend({type:"signup",email});
+  else if(authCtx.type==="email")r=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  else r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  if(r.error){authMsg(authErrorText(r.error));return}
+  authMsg("تصيفط كود جديد لـ "+email+" — شوف Gmail ديالك ✉","ok");
+  startResendCooldown();vibrate([30,40,60]);
+}
+let lastProceed=0;
+function proceedAfterAuth(welcome){
+  if(Date.now()-lastProceed<1600)return; /* form + auth listener can both fire */
+  lastProceed=Date.now();
+  updateAuthUI();
+  closeAuth();
+  if(intendedMode==="owner"&&!isOwnerAccount()){
+    intendedMode="member";intendedView="member";welcome=OWNER_DENIED;
+  }
+  applyMode(intendedMode,false);
+  go(intendedView);
+  vibrate([50,60,50,60,140]);beep(true);burst(innerWidth/2,innerHeight*.45);
+  toast(welcome||("مرحباً بيك"+(authName()?" "+authName().split(" ")[0]:"")+" في Star Fitness ★"));
+}
+async function handleLogin(e){
+  e.preventDefault();if(!needSb())return;
+  const email=$("liEmail").value.trim().toLowerCase(),pass=$("liPass").value;
+  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com");return}
+  if(!pass){authMsg("دخل كلمة السر ديالك");return}
+  authMsg("");authBusy("liBtn",true);
+  suppressAuthProceed=true;
+  const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error){
+    suppressAuthProceed=false;authBusy("liBtn",false);
+    if(error.code==="email_not_confirmed"||/not confirmed/i.test(error.message||"")){
+      authMsg("الإيميل ديالك مازال ما تأكدش. صيفطنا ليك كود تأكيد جديد في Gmail، دخلو هنا باش يتفتح الحساب.","info");
+      showCodeStep("signup",email,"الحساب موجود، خاص غير تأكيد الإيميل بالكود اللي وصلك في Gmail.");
+      sb.auth.resend({type:"signup",email});
+      return;
+    }
+    authMsg(authErrorText(error));vibrate([70,50,70]);return;
+  }
+  /* Password is right, but entry is not finished: close this session
+     and require the Gmail code, every login, so a stolen password or
+     a fake email alone never opens the account. */
+  await sb.auth.signOut();
+  currentUser=null;updateAuthUI();
+  const otp=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  suppressAuthProceed=false;authBusy("liBtn",false);
+  if(otp.error){
+    authMsg("كلمة السر صحيحة، ولكن تعذر صيفط الكود دابا: "+authErrorText(otp.error));
+    return;
+  }
+  showCodeStep("email",email,"كلمة السر صحيحة ✓ بقى غير الكود: صيفطنا ليك كود في Gmail، دخلو هنا باش تكمل الدخول.");
+  authMsg("تصيفط كود الدخول لـ "+email+" ✉","ok");
+}
+async function handleSignup(e){
+  e.preventDefault();if(!needSb())return;
+  const name=$("suName").value.trim(),phone=$("suPhone").value.trim();
+  const email=$("suEmail").value.trim().toLowerCase();
+  const pass=$("suPass").value,pass2=$("suPass2").value;
+  if(name.length<2){authMsg("دخل الاسم الكامل ديالك");return}
+  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com — الكود غادي يوصلك فيه");return}
+  if(pass.length<6){authMsg("كلمة السر خاصها على الأقل 6 حروف ولا أرقام");return}
+  if(pass!==pass2){authMsg("كلمة السر ما متطابقاش في الخانتين. عاود تأكد منها");return}
+  authMsg("");authBusy("suBtn",true);
+  const {data,error}=await sb.auth.signUp({email,password:pass,
+    options:{data:{full_name:name,phone:phone||null},
+             emailRedirectTo:location.origin+location.pathname}});
+  authBusy("suBtn",false);
+  if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
+  if(data.session&&data.user){currentUser=data.user;proceedAfterAuth("تقاد الحساب ديالك — مرحباً بيك "+name.split(" ")[0]+" ★");return}
+  if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
+    authMsg("هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود اللي كيوصلك في Gmail.","info");
+    switchAuthTab("login");$("liEmail").value=email;return;
+  }
+  showCodeStep("signup",email,"تقاد الحساب! بقى غير تأكيد الإيميل: دخل الكود اللي وصلك في Gmail.");
+  authMsg("تصيفط كود التأكيد لـ "+email+" ✉","ok");
+}
+async function handleOtpLogin(e){
+  e.preventDefault();if(!needSb())return;
+  const email=$("otpEmail").value.trim().toLowerCase();
+  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com");return}
+  authMsg("");authBusy("otpBtn",true);
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  authBusy("otpBtn",false);
+  if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
+  showCodeStep("email",email,"تصيفط ليك كود الدخول في Gmail. دخلو هنا وتدخل مباشرة، بلا كلمة سر.");
+}
+async function handleForgot(e){
+  e.preventDefault();if(!needSb())return;
+  const email=$("fpEmail").value.trim().toLowerCase();
+  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com");return}
+  authMsg("");authBusy("fpBtn",true);
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  authBusy("fpBtn",false);
+  if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
+  showCodeStep("recovery",email,"تصيفط ليك كود في Gmail. دخلو هنا وقاد كلمة سر جديدة ديالك.");
+}
+async function verifyAuthCode(){
+  if(!needSb())return;
+  const token=[...document.querySelectorAll("#codeBoxes input")].map(i=>i.value).join("");
+  if(token.length<6){authMsg("دخل الكود كامل ديال 6 أرقام اللي وصلك في Gmail");return}
+  if(authCtx.type==="recovery"&&$("newPass").value.length<6){
+    authMsg("قاد كلمة سر جديدة على الأقل 6 حروف ولا أرقام");return}
+  authMsg("");authBusy("verifyBtn",true);
+  const {data,error}=await sb.auth.verifyOtp({email:authCtx.email,token,type:authCtx.type});
+  if(error){authBusy("verifyBtn",false);authMsg(authErrorText(error));vibrate([70,50,70]);return}
+  currentUser=data.user;
+  if(authCtx.type==="recovery"){
+    const r=await sb.auth.updateUser({password:$("newPass").value});
+    authBusy("verifyBtn",false);
+    if(r.error){authMsg(authErrorText(r.error));return}
+    proceedAfterAuth("تبدلات كلمة السر ديالك ✓ مرحباً بيك من جديد ★");
+    return;
+  }
+  authBusy("verifyBtn",false);
+  proceedAfterAuth(authCtx.type==="signup"
+    ?"تأكد الإيميل ديالك ✓ مرحباً بيك في Star Fitness ★"
+    :"دخلتي بالكود ✓ مرحباً بيك في Star Fitness ★");
+}
+function updateAuthUI(){
+  const b=$("authBtn");
+  if(currentUser){
+    const n=authName();
+    b.textContent="👤 "+(n?n.split(" ")[0]:currentUser.email.split("@")[0]);
+    b.classList.add("signed");b.title=currentUser.email;
+  }else{
+    b.textContent="تسجيل الدخول";b.classList.remove("signed");b.title="";
+  }
+  if(typeof renderNav==="function"&&typeof mode!=="undefined")renderNav();
+}
+function authButtonClick(){
+  if(!currentUser){intendedMode=mode;intendedView=mode==="owner"?"owner":"member";openAuth("login");return}
+  const n=authName();
+  openModal(`<h3>${n?esc(n):"الحساب ديالي"} ★</h3>
+    <div class="row-item"><div class="avatar">${initials(n||currentUser.email)}</div>
+      <div class="grow"><b dir="ltr" style="text-align:left">${esc(currentUser.email)}</b>
+      <span>الإيميل مؤكد بالكود ✓ · ${isOwnerAccount()?"حساب صاحب الصالة ★":"حساب عضو"}</span></div>
+      <span class="chip green">مسجل ✓</span></div>
+    <button class="btn" style="width:100%;margin-top:14px" onclick="closeModal();go('${isOwnerAccount()?"owner":"member"}')">${isOwnerAccount()?"لوحة صاحب الصالة":"فضاء العضو — QR ديالي"}</button>
+    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="logout()">تسجيل الخروج</button>`);
+}
+async function saveRecoveryPassword(){
+  if(!sb)return;
+  const pass=$("recPass").value;
+  if(pass.length<6){toast("كلمة السر خاصها على الأقل 6 حروف ولا أرقام");return}
+  const {error}=await sb.auth.updateUser({password:pass});
+  if(error){toast(authErrorText(error));return}
+  closeModal();lastProceed=0;
+  proceedAfterAuth("تبدلات كلمة السر ديالك ✓ مرحباً بيك من جديد ★");
+}
+async function logout(){
+  if(sb)await sb.auth.signOut();
+  currentUser=null;updateAuthUI();closeModal();
+  go("home");vibrate(25);
+  toast("تسجلتي الخروج. مرحباً بيك في أي وقت ★");
+}
+/* code boxes: auto-advance, backspace back, paste the whole code */
+(function(){
+  const boxes=[...document.querySelectorAll("#codeBoxes input")];
+  boxes.forEach((box,i)=>{
+    box.addEventListener("input",()=>{
+      box.value=box.value.replace(/\D/g,"").slice(-1);
+      if(box.value&&i<boxes.length-1)boxes[i+1].focus();
+      if(boxes.every(b=>b.value))verifyAuthCode();
+    });
+    box.addEventListener("keydown",e=>{
+      if(e.key==="Backspace"&&!box.value&&i>0)boxes[i-1].focus();
+      if(e.key==="Enter")verifyAuthCode();
+    });
+    box.addEventListener("paste",e=>{
+      e.preventDefault();
+      const digits=((e.clipboardData||window.clipboardData).getData("text")||"").replace(/\D/g,"").slice(0,6);
+      digits.split("").forEach((d,j)=>{if(boxes[j])boxes[j].value=d});
+      const next=boxes[Math.min(digits.length,5)];if(next)next.focus();
+      if(digits.length===6)verifyAuthCode();
+    });
+  });
+  $("loginForm").addEventListener("submit",handleLogin);
+  $("signupForm").addEventListener("submit",handleSignup);
+  $("otpForm").addEventListener("submit",handleOtpLogin);
+  $("forgotForm").addEventListener("submit",handleForgot);
+  document.addEventListener("keydown",e=>{
+    if(e.key==="Escape"&&$("auth").classList.contains("on"))closeAuth();
+  });
+})();
+/* restore the session on load + react to login/logout/confirmation links */
+async function initAuth(){
+  updateAuthUI();
+  const hash=new URLSearchParams(location.hash.replace(/^#/,""));
+  if(hash.get("error_description")){
+    intendedMode=mode;intendedView=mode==="owner"?"owner":"member";
+    openAuth("login");
+    authMsg("الرابط اللي ضغطتي عليه سالات الصلاحية ديالو. سجل الدخول، ولا طلب كود جديد في Gmail.");
+    history.replaceState(null,"",location.pathname+location.search);
+  }
+  if(!sb)return;
+  sb.auth.onAuthStateChange((event,session)=>{
+    const was=currentUser;
+    currentUser=session?session.user:null;
+    updateAuthUI();
+    if(currentUser&&!was&&!suppressAuthProceed&&$("auth").classList.contains("on")&&event!=="INITIAL_SESSION"){
+      /* confirmation / recovery link landed with a live session */
+      proceedAfterAuth("تأكد الإيميل ديالك ✓ مرحباً بيك في Star Fitness ★");
+    }
+    if(event==="PASSWORD_RECOVERY"){
+      intendedMode=mode;intendedView=mode==="owner"?"owner":"member";
+      closeAuth();
+      openModal(`<h3>قاد كلمة سر جديدة</h3>
+        <p style="color:var(--mut)">وصلتي من رابط Gmail، يعني الإيميل ديالك تأكد. قاد كلمة سر جديدة ودخل بيها من هنا لقدام.</p>
+        <div class="field"><label for="recPass">كلمة السر الجديدة (على الأقل 6)</label>
+        <input id="recPass" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••"></div>
+        <button class="btn" style="width:100%" onclick="saveRecoveryPassword()">حفظ كلمة السر ودخول ★</button>`);
+    }
+  });
+  const {data}=await sb.auth.getSession();
+  currentUser=data.session?data.session.user:null;
+  updateAuthUI();
+}
+
 /* ================= intro ================= */
 const SLIDES=[
- {img:"assets/images/photo-02.jpg",kick:"STAR FITNESS ★",h:"أكبر صالة<br>في <em>المنطقة</em>",p:"الماكينات كاملين والجو كيشهيك تترينا."},
- {img:"assets/images/photo-03.jpg",kick:"BOXING",h:"بلاصة خاصة<br>بـ<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
- {img:"assets/images/photo-04.jpg",kick:"IRON",h:"القوة كتتبنى<br><em>نهار بنهار</em>",p:"برنامجك، أوزانك، وتقدمك — مسجلين وكيبانو ليك."},
- {img:"assets/images/photo-05.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بـ QR."}
+ {img:"assets/images/photo-03.jpg",kick:"STAR FITNESS ★",h:"أكبر صالة<br>في <em>المنطقة</em>",p:"الماكينات كاملين والجو كيشهيك تترينا."},
+ {img:"assets/images/photo-04.jpg",kick:"BOXING",h:"بلاصة خاصة<br>بـ<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
+ {img:"assets/images/photo-05.jpg",kick:"IRON",h:"القوة كتتبنى<br><em>نهار بنهار</em>",p:"برنامجك، أوزانك، وتقدمك — مسجلين وكيبانو ليك."},
+ {img:"assets/images/photo-06.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بـ QR."}
 ];
 let slideI=0,slideT=null;
 $("introSlides").innerHTML=SLIDES.map((s,i)=>`<div class="slide${i===0?" on":""}"><img src="${s.img}" alt=""><div class="cap"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p>${s.p}</p></div></div>`).join("");
@@ -254,7 +585,7 @@ const VIEWS=[["home","الرئيسية","⌂"],["member","فضاء العضو","
 const lockedMode=["member","owner"].includes(new URLSearchParams(location.search).get("mode"))
   ?new URLSearchParams(location.search).get("mode"):null;
 let mode=lockedMode||"member";
-const allowedViews=()=>mode==="owner"?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
+const allowedViews=()=>mode==="owner"&&isOwnerAccount()?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
 function renderNav(){
   const vs=allowedViews();
   $("topNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')">${v[1]}</button>`).join("");
@@ -277,11 +608,28 @@ function applyMode(m,announce){
   go(allowedViews().some(v=>v[0]===cur)?cur:"home");
   if(announce)toast(m==="owner"?"وضع صاحب الصالة — التحكم كامل عندك ★":"وضع العضو — هكذا كيشوفها العضو العادي 👤");
 }
-function enterSite(m){applyMode(m,false);endIntro()}
-$("modeBtn").addEventListener("click",()=>applyMode(mode==="owner"?"member":"owner",true));
+function enterSite(m){
+  intendedMode=m;intendedView=m==="owner"?"owner":"member";
+  endIntro();
+  if(!currentUser){openAuth("login");return} /* email + password, then Gmail code */
+  if(m==="owner"&&!isOwnerAccount()){
+    toast(OWNER_DENIED);applyMode("member",false);go("member");return;
+  }
+  applyMode(m,false);go(intendedView);
+}
+$("modeBtn").addEventListener("click",()=>{
+  const target=mode==="owner"?"member":"owner";
+  if(!currentUser){intendedMode=target;intendedView=target==="owner"?"owner":"member";openAuth("login");return}
+  if(target==="owner"&&!isOwnerAccount()){toast(OWNER_DENIED);vibrate([70,50,70]);return}
+  applyMode(target,true);
+});
 renderNav();
 function go(v){
+  if((v==="owner"||v==="door")&&currentUser&&!isOwnerAccount()){
+    toast(OWNER_DENIED);vibrate([70,50,70]);v="member";
+  }
   if(!allowedViews().some(x=>x[0]===v))v="home";
+  if(v!=="home"&&!currentUser){intendedMode=mode;intendedView=v;openAuth("login");return}
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
   document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   window.scrollTo({top:0,behavior:reduced?"auto":"smooth"});vibrate(10);
@@ -292,10 +640,10 @@ function go(v){
 /* ================= home ================= */
 $("mq").innerHTML=["STAR FITNESS ★","IRON","BOXING","NO CARD — JUST QR","DISCIPLINE","حديد · بوكس · انضباط"].map(t=>`<span>${t}</span>`).join("");
 const SPACES=[
- {img:"assets/images/photo-06.jpg",tag:"الماكينات",h:"صفوف الماكينات",p:"ماكينات لكل عضلة، بلا ما تسنى دورك في وقت الذروة"},
- {img:"assets/images/photo-07.jpg",tag:"الأوزان الحرة",h:"الحديد والأوزان",p:"دمبلز وبارات مرتبين، وبلاصة واسعة للتمرين الحر"},
- {img:"assets/images/photo-08.webp",tag:"Boxing",h:"قاعة البوكس",p:"أكياس، قفازات، ومدرب كيتبعك في كل حصة"},
- {img:"assets/images/photo-09.jpg",tag:"الراحة",h:"الدوش والخزانة",p:"دوش سخون وخزانات، باش ترجع نقي بعد كل حصة"}];
+ {img:"assets/images/photo-07.jpg",tag:"الماكينات",h:"صفوف الماكينات",p:"ماكينات لكل عضلة، بلا ما تسنى دورك في وقت الذروة"},
+ {img:"assets/images/photo-08.jpg",tag:"الأوزان الحرة",h:"الحديد والأوزان",p:"دمبلز وبارات مرتبين، وبلاصة واسعة للتمرين الحر"},
+ {img:"assets/images/photo-09.webp",tag:"Boxing",h:"قاعة البوكس",p:"أكياس، قفازات، ومدرب كيتبعك في كل حصة"},
+ {img:"assets/images/photo-10.jpg",tag:"الراحة",h:"الدوش والخزانة",p:"دوش سخون وخزانات، باش ترجع نقي بعد كل حصة"}];
 $("spaces").innerHTML=SPACES.map(s=>`<article class="space reveal"><img src="${s.img}" alt="${s.h}" loading="lazy"><div class="cap"><span class="chip red">${s.tag}</span><h3>${s.h}</h3><p>${s.p}</p></div></article>`).join("");
 document.querySelectorAll(".space").forEach(card=>{
   card.addEventListener("pointermove",e=>{if(reduced)return;const r=card.getBoundingClientRect();
@@ -428,7 +776,9 @@ function renderMyProgram(){
 }
 function renderMember(){
   const m=me(),d=daysLeft(m);
-  $("memberName").textContent=m.name.split(" ")[0];
+  $("memberName").textContent=(authName()||m.name).split(" ")[0];
+  $("memberAccount").innerHTML=currentUser
+    ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>`:"";
   $("daysLeft").textContent=Math.max(0,d);
   $("expiryDate").textContent=fmtD(m.expiry);
   const st=$("subStatus");
@@ -881,5 +1231,5 @@ function resetDemo(){
 })();
 
 /* ================= init ================= */
-renderHome();observeReveals();
+renderHome();observeReveals();initAuth();
 document.querySelectorAll('[data-v="home"]').forEach(b=>b.classList.add("on"));

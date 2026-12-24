@@ -488,7 +488,7 @@ bdi{unicode-bidi:isolate}
     <h2 class="sec reveal">سالي زمان الكارط <em>والطابع</em></h2>
     <p class="sub reveal">الاشتراك ديالك ولا رقمي: ساهل عليك، وساهل على صاحب الصالة.</p>
     <div class="grid g3">
-      <div class="step reveal"><div class="n">1</div><h3>تسجل مرة وحدة</h3><p>صاحب الصالة كيدخل الاسم والنمرة وتاريخ الخلاص، وكيوصلك الرابط ديالك في واتساب.</p></div>
+      <div class="step reveal"><div class="n">1</div><h3>تسجل مرة وحدة</h3><p>صاحب الصالة كيدخل الاسم والنمرة وتاريخ الخلاص — بلا تصويرة، الخصوصية ديالك محفوظة — وكيوصلك الرابط ديالك في واتساب.</p></div>
       <div class="step reveal"><div class="n">2</div><h3>QR كيتبدل كل 30 ثانية</h3><p>في الباب كتوري QR ديالك، كيتسكاني، والتلفون كيهتز: أخضر يعني دخل، أحمر يعني سالا الاشتراك.</p></div>
       <div class="step reveal"><div class="n">3</div><h3>تجديد بلا ما تضيع</h3><p>قبل ما يسالي الاشتراك كيوصلك تذكير في واتساب، وكتجدد وكيطلع ليك QR جديد مباشرة.</p></div>
     </div>
@@ -734,6 +734,11 @@ const me=()=>S.members[S.me]||S.members[0];
 (function ensureMemberPrograms(){
   let changed=false;
   S.members.forEach((m,i)=>{
+    /* Privacy: members are never photographed. Strip any photo field an
+       older saved copy may carry; members are shown by initials only. */
+    ["photo","photoUrl","image","avatar","picture","img"].forEach(k=>{
+      if(k in m){delete m[k];changed=true}
+    });
     if(!m.program||typeof m.program!=="object"){m.program=WEEK_TEMPLATES[TEMPLATE_KEYS[i%TEMPLATE_KEYS.length]]();changed=true}
     DAYS.forEach(d=>{if(!Array.isArray(m.program[d.id])){m.program[d.id]=[];changed=true}});
     if(!Array.isArray(m.weights)){m.weights=seedWeights(now(),45+(i%6)*7.5);changed=true}
@@ -1408,6 +1413,7 @@ function memberForm(id){
       <div class="field"><label>نمرة واتساب</label><input id="fPhone" required dir="ltr" style="text-align:left" value="${m?esc(m.phone):""}" placeholder="06xxxxxxxx"></div>
       <div class="field"><label>العرض</label><select id="fPlan">${S.prices.map(p=>`<option ${m&&m.plan===p.name?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>
       ${m?"":'<div class="field"><label>مدة الاشتراك (أيام)</label><input id="fDays" type="number" value="30" min="1" max="365"></div>'}
+      <p style="color:var(--mut);font-size:14px;margin:2px 0 16px">🔒 الخصوصية: ما كنطلبوش وما كنخزنوش تصويرة العضو. التسجيل غير بالاسم والنمرة، والدخول بـ QR.</p>
       <button class="btn" style="width:100%" type="submit">${m?"حفظ التعديل":"سجل العضو وصيفط ليه الرابط"}</button>
     </form>`);
   $("mForm").addEventListener("submit",e=>{e.preventDefault();

@@ -18,12 +18,99 @@
   <div class="bars" id="introBars"></div><button id="introPause" aria-label="إيقاف أو تشغيل المقدمة">⏸</button>
   <div id="introSlides"></div>
   <div class="intro-foot">
-    <div id="introHint">اضغط في أي بلاصة باش تدوز للشاشة اللي بعدها، ولا اختار كيفاش بغيتي تدخل</div>
+    <div id="introHint">الدخول بالإيميل وكلمة السر، وكيوصلك كود التأكيد في Gmail — اضغط في أي بلاصة باش تدوز للشاشة اللي بعدها</div>
     <div class="intro-actions">
       <button id="enterMember" class="intro-btn primary" onclick="enterSite('member')">★ دخول كعضو</button>
       <button id="enterOwner" class="intro-btn" onclick="enterSite('owner')">دخول كصاحب الصالة</button>
     </div>
   </div>
+</div>
+
+<!-- ===== AUTH: email + password + Gmail code ===== -->
+<div id="auth" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+  <div class="auth-wrap"><div class="auth-card">
+    <button class="auth-close" onclick="closeAuth()" aria-label="سد">✕</button>
+    <div class="auth-logo">
+      <span class="star"><svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7L5.8 21l1.6-7L2 9.2l7.1-.6z"/></svg></span>
+      <span>STAR FITNESS<small>IRON · BOXING · DISCIPLINE</small></span>
+    </div>
+    <h2 id="authTitle">تسجيل الدخول</h2>
+    <p class="auth-sub" id="authSub">دخل بالإيميل وكلمة السر ديالك، ومن بعد غادي يوصلك كود في Gmail: دخلو باش تكمل الدخول.</p>
+    <div id="authMsg" role="alert"></div>
+    <div class="auth-tabs" id="authTabs">
+      <button type="button" data-tab="login" class="on" onclick="switchAuthTab('login')">تسجيل الدخول</button>
+      <button type="button" data-tab="signup" onclick="switchAuthTab('signup')">حساب جديد</button>
+      <button type="button" data-tab="otp" onclick="switchAuthTab('otp')">الدخول بالكود</button>
+    </div>
+
+    <form id="loginForm" novalidate>
+      <div class="field"><label for="liEmail">الإيميل</label>
+        <input id="liEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" required></div>
+      <div class="field"><label for="liPass">كلمة السر</label>
+        <div class="pw-wrap"><input id="liPass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" required>
+        <button type="button" class="pw-eye" onclick="togglePw('liPass',this)" aria-label="بين ولا خبي كلمة السر">👁</button></div></div>
+      <button class="btn auth-submit" type="submit" id="liBtn">دخول وصيفط ليا الكود في Gmail ✉</button>
+      <div class="auth-links">
+        <button type="button" class="link-btn" onclick="switchAuthTab('forgot')">نسيت كلمة السر؟</button>
+        <button type="button" class="link-btn" onclick="switchAuthTab('signup')">ما عندكش حساب؟ قاد واحد</button>
+      </div>
+    </form>
+
+    <form id="signupForm" novalidate hidden>
+      <div class="field"><label for="suName">الاسم الكامل</label>
+        <input id="suName" autocomplete="name" placeholder="مثال: محمد العلوي" required></div>
+      <div class="field"><label for="suPhone">نمرة واتساب (اختيارية)</label>
+        <input id="suPhone" type="tel" dir="ltr" autocomplete="tel" inputmode="tel" placeholder="06xxxxxxxx"></div>
+      <div class="field"><label for="suEmail">الإيميل — غادي يوصلك فيه كود التأكيد</label>
+        <input id="suEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" required></div>
+      <div class="field"><label for="suPass">كلمة السر ديالك (على الأقل 6 حروف ولا أرقام)</label>
+        <div class="pw-wrap"><input id="suPass" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••" required>
+        <button type="button" class="pw-eye" onclick="togglePw('suPass',this)" aria-label="بين ولا خبي كلمة السر">👁</button></div></div>
+      <div class="field"><label for="suPass2">عاود كلمة السر</label>
+        <input id="suPass2" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••" required></div>
+      <button class="btn auth-submit" type="submit" id="suBtn">قاد الحساب وصيفط ليا الكود ✉</button>
+      <p class="auth-note">ملي تضغط، غادي يوصلك كود تأكيد في Gmail ديالك. دخل الكود هنا وولي الحساب مؤكد بلي الإيميل ديالك بصح — حتى واحد ما يقدر يدخل بإيميل وهمي.</p>
+    </form>
+
+    <form id="otpForm" novalidate hidden>
+      <div class="field"><label for="otpEmail">الإيميل ديالك</label>
+        <input id="otpEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" required></div>
+      <button class="btn auth-submit" type="submit" id="otpBtn">صيفط ليا كود الدخول ✉</button>
+      <p class="auth-note">بلا كلمة سر: غادي يوصلك كود في Gmail، دخلو هنا وتدخل مباشرة.</p>
+    </form>
+
+    <form id="forgotForm" novalidate hidden>
+      <div class="field"><label for="fpEmail">الإيميل ديالك</label>
+        <input id="fpEmail" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" required></div>
+      <button class="btn auth-submit" type="submit" id="fpBtn">صيفط ليا كود تبديل كلمة السر ✉</button>
+      <div class="auth-links"><button type="button" class="link-btn" onclick="switchAuthTab('login')">رجوع لتسجيل الدخول</button></div>
+    </form>
+
+    <div id="codeStep" hidden>
+      <div class="code-mail">
+        <div class="env">✉️</div>
+        <b style="font-size:19px">شوف Gmail ديالك</b>
+        <p style="color:#c9c9d1;margin:6px 0 0;line-height:1.85">صيفطنا كود التأكيد لـ<br><b dir="ltr" id="codeEmail" style="color:#fff"></b><br>دخل الكود ديال 6 أرقام هنا:</p>
+      </div>
+      <div class="code-boxes" id="codeBoxes">
+        <input inputmode="numeric" autocomplete="one-time-code" maxlength="1" aria-label="الرقم 1">
+        <input inputmode="numeric" maxlength="1" aria-label="الرقم 2">
+        <input inputmode="numeric" maxlength="1" aria-label="الرقم 3">
+        <input inputmode="numeric" maxlength="1" aria-label="الرقم 4">
+        <input inputmode="numeric" maxlength="1" aria-label="الرقم 5">
+        <input inputmode="numeric" maxlength="1" aria-label="الرقم 6">
+      </div>
+      <div class="field" id="newPassField" hidden style="margin-top:14px"><label for="newPass">كلمة السر الجديدة (على الأقل 6)</label>
+        <div class="pw-wrap"><input id="newPass" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••">
+        <button type="button" class="pw-eye" onclick="togglePw('newPass',this)" aria-label="بين ولا خبي كلمة السر">👁</button></div></div>
+      <button class="btn auth-submit" type="button" id="verifyBtn" onclick="verifyAuthCode()">تأكيد الكود ودخول ★</button>
+      <div class="auth-links">
+        <button type="button" class="link-btn" id="resendBtn" onclick="resendAuthCode()">ما وصلنيش الكود — عاود صيفطو</button>
+        <button type="button" class="link-btn" onclick="backFromCode()">بدل الإيميل</button>
+      </div>
+      <p class="auth-note">الكود صالح لمدة قصيرة وما كيخدم غير مرة وحدة. إلا ما بانش في Gmail شوف حتى Spam ولا Promotions، ولا طلب كود جديد من فوق.</p>
+    </div>
+  </div></div>
 </div>
 
 <header>
@@ -33,6 +120,7 @@
   </a>
   <nav class="top" id="topNav"></nav>
   <button class="mode-btn" id="modeBtn" aria-label="تبديل الوضع"></button>
+  <button id="authBtn" onclick="authButtonClick()">تسجيل الدخول</button>
   <button class="icon-btn" id="musicBtn" aria-label="تشغيل أو إيقاف الموسيقى"><span class="eq"><i></i><i></i><i></i><i></i></span>موسيقى</button>
 </header>
 
@@ -40,7 +128,7 @@
 <!-- ===== HOME ===== -->
 <div class="view on" id="view-home">
   <div class="hero">
-    <img src="assets/images/photo-01.jpg" alt="قاعة الحديد في Star Fitness" id="heroImg">
+    <img src="assets/images/photo-02.jpg" alt="قاعة الحديد في Star Fitness" id="heroImg">
     <div class="inner">
       <span class="chip red">★ أكبر صالة في المنطقة — حديد + بوكس + دوش</span>
       <h1>جسمك هو<br><em>المشروع</em> ديالك</h1>
@@ -64,7 +152,7 @@
     <h2 class="sec reveal">سالي زمان الكارط <em>والطابع</em></h2>
     <p class="sub reveal">الاشتراك ديالك ولا رقمي: ساهل عليك، وساهل على صاحب الصالة.</p>
     <div class="grid g3">
-      <div class="step reveal"><div class="n">1</div><h3>تسجل مرة وحدة</h3><p>صاحب الصالة كيدخل الاسم والنمرة وتاريخ الخلاص — بلا تصويرة، الخصوصية ديالك محفوظة — وكيوصلك الرابط ديالك في واتساب.</p></div>
+      <div class="step reveal"><div class="n">1</div><h3>قاد حسابك بالإيميل</h3><p>دخل الإيميل ديالك وكلمة سر من اختيارك، وغادي يوصلك كود تأكيد في Gmail: دخلو وولي الحساب ديالك مؤكد — بلا تصويرة، الخصوصية ديالك محفوظة.</p></div>
       <div class="step reveal"><div class="n">2</div><h3>QR مربوط بالتوقيت وكيتبدل كل 30 ثانية</h3><p>حتى ونتا خارج الموقع الكود كيبقى يتبدل، وملي ترجع كتلقى الكود ديال دابا. في الباب كتوري QR ديالك، كيتسكاني، والتلفون كيهتز: أخضر يعني دخل، أحمر يعني سالا الاشتراك.</p></div>
       <div class="step reveal"><div class="n">3</div><h3>تجديد بلا ما تضيع</h3><p>قبل ما يسالي الاشتراك كيوصلك تذكير في واتساب، وكتجدد وكيطلع ليك QR جديد مباشرة.</p></div>
     </div>
@@ -103,6 +191,7 @@
     <span class="chip red">فضاء العضو</span>
     <h2 class="sec" style="margin-top:10px">مرحباً، <em id="memberName">—</em></h2>
     <p class="sub">QR ديالك، البرنامج ديالك، والتقدم ديالك — كلشي هنا.</p>
+    <div id="memberAccount"></div>
   </div>
   <div class="grid g2" style="align-items:start">
     <div class="qr-card">
@@ -215,6 +304,7 @@
 <nav class="bottom-nav" id="bottomNav"></nav>
 <div id="toast"><div id="toastTxt"></div></div>
 <div id="modal"><div class="sheet" id="sheet"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

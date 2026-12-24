@@ -383,6 +383,55 @@ footer{padding:26px 0 30px;color:#c9c9d1}footer p{margin:6px 0 0}
 #qrCanvas{width:min(210px,68vw)}
 bdi{unicode-bidi:isolate}
 
+/* ===== weekly program per member + weight tracking + coach editor ===== */
+.week-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.day-btn{background:#16161a;border:1px solid var(--line);color:#c9c9d1;border-radius:14px;padding:9px 2px;font-weight:900;line-height:1.35;min-height:56px;transition:.2s}
+.day-btn .en{display:block;font-size:11px;letter-spacing:.04em;direction:ltr;white-space:nowrap}
+.day-btn .ar{display:block;font-size:12px;white-space:nowrap}
+.day-btn .cnt{display:block;font-size:10px;color:var(--mut);font-weight:800;white-space:nowrap}
+.day-btn:hover{border-color:var(--red)}
+.day-btn.on{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 10px 24px rgba(225,6,0,.4)}
+.day-btn.on .cnt{color:#ffd9d6}
+.day-btn.today{outline:2px solid rgba(255,255,255,.55);outline-offset:2px}
+.day-btn.rest{opacity:.62}
+.day-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+.day-head b{font-size:19px}
+.rest-box{text-align:center;padding:26px 16px;border:1px dashed var(--line);border-radius:18px;color:var(--mut);margin-bottom:12px}
+.rest-box b{display:block;color:#fff;font-size:19px;margin-bottom:4px}
+.ex-item{flex-wrap:wrap}
+.ex-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.ex-weight{flex-basis:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding-top:4px}
+.ex-weight input{min-height:44px;padding:9px 12px}
+.ex-weight .btn{white-space:nowrap}
+.w-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.w-stat{background:#16161a;border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.w-stat b{display:block;font-size:19px;line-height:1.4}
+.w-stat span{color:var(--mut);font-size:12px;font-weight:800}
+.w-history{margin-top:12px}
+.w-history .row-item{padding:11px 14px;margin-bottom:8px}
+.prog-member-grid{display:grid;gap:10px;margin:14px 0 4px}
+.prog-all summary{cursor:pointer;font-weight:900;color:#ffb3ae;padding:10px 2px;min-height:44px}
+@media(min-width:760px){.prog-member-grid{grid-template-columns:1fr 1fr}}
+.prog-member{display:flex;align-items:center;gap:12px;text-align:start;width:100%;background:#16161a;border:1px solid var(--line);color:#fff;border-radius:18px;padding:13px 15px;transition:.2s}
+.prog-member:hover{border-color:var(--red)}
+.prog-member.on{border-color:var(--red);background:rgba(225,6,0,.12)}
+.owner-ex{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 74px;gap:8px;align-items:end;background:#16161a;border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:10px}
+.owner-ex label{margin-bottom:4px;font-size:11px}
+.owner-ex input{min-height:44px;padding:9px 10px;min-width:0}
+.owner-ex .ex-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.owner-ex-form{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 74px;gap:8px;margin-top:14px}
+.owner-ex-form input{min-width:0;min-height:48px}
+.owner-ex-form .btn{grid-column:1/-1}
+@media(min-width:700px){.owner-ex-form{grid-template-columns:minmax(0,1fr) 70px 70px 82px auto}.owner-ex-form .btn{grid-column:auto}}
+@media(max-width:520px){
+  .week-strip{gap:4px}
+  .day-btn{padding:8px 1px;min-height:54px;border-radius:12px}
+  .day-btn .en{font-size:10px}.day-btn .ar{font-size:10px}.day-btn .cnt{font-size:9px}
+  .owner-ex{grid-template-columns:1fr 1fr 1fr}
+  .owner-ex .ex-name-field{grid-column:1/-1}
+  .owner-ex-form{grid-template-columns:1fr 1fr 1fr}
+  .owner-ex-form input:first-child{grid-column:1/-1}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001s!important;transition-duration:.001s!important;scroll-behavior:auto!important}.reveal{opacity:1;transform:none}.slide img{transform:none}}
 </style>
 </head>
@@ -493,26 +542,29 @@ bdi{unicode-bidi:isolate}
     </div>
     <div>
       <div class="panel">
-        <h3>البرنامج ديالي</h3>
-        <p class="hint">اختار برنامج واجد ولا قاد البرنامج ديالك بنفسك. علّم على التمرين ملي تساليه.</p>
+        <h3>البرنامج ديالي — الأسبوع كامل</h3>
+        <p class="hint">البرنامج ديالك بوحدك، مقسم من <bdi>Monday</bdi> حتى <bdi>Sunday</bdi>. اختار النهار، شوف التمرين والمجموعات والتكرارات، وعلّم عليه ملي تساليه وسجل الوزن اللي هزيتي.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px" id="readyBtns"></div>
+        <div class="week-strip" id="memberWeek" role="tablist" aria-label="أيام الأسبوع"></div>
         <div id="myProgram"></div>
         <form id="addExForm" class="ex-form">
-          <input id="exName" placeholder="تمرين جديد…" required>
-          <input id="exSets" type="number" min="1" max="10" value="4" aria-label="المجموعات">
-          <input id="exReps" type="number" min="1" max="100" value="10" aria-label="التكرارات">
-          <button class="btn sm" type="submit">زيد</button>
+          <input id="exName" placeholder="تمرين جديد لهاد النهار…" required>
+          <input id="exSets" type="number" min="1" max="10" value="4" aria-label="المجموعات" title="المجموعات">
+          <input id="exReps" type="number" min="1" max="100" value="10" aria-label="التكرارات" title="التكرارات">
+          <button class="btn sm" type="submit">زيد لهاد النهار</button>
         </form>
-        <p style="color:var(--mut);font-size:13px;margin:8px 0 0">الخانات: التمرين · المجموعات · التكرارات</p>
+        <p style="color:var(--mut);font-size:13px;margin:8px 0 0">الخانات: اسم التمرين · المجموعات · التكرارات</p>
       </div>
       <div class="panel">
-        <h3>سجل الأوزان</h3>
-        <p class="hint">سجل الوزن اللي هزيتي في Bench Press وشوف التقدم ديالك.</p>
+        <h3>سجل الأوزان والتطور</h3>
+        <p class="hint">اختار أي تمرين، سجل الوزن اللي هزيتي اليوم، وشوف بالرسم والتاريخ واش كتزيد في القوة.</p>
+        <div class="field"><label for="wExercise">التمرين</label><select id="wExercise" onchange="setWeightExercise(this.value)"></select></div>
         <div id="weightChart"></div>
         <form id="addWeightForm" style="display:flex;gap:8px;margin-top:12px">
-          <input id="wKg" type="number" min="10" max="400" step="2.5" placeholder="الوزن بالكيلو… مثال: 80" required>
-          <button class="btn sm" type="submit" style="flex:none">سجل</button>
+          <input id="wKg" type="number" min="1" max="500" step="0.5" placeholder="الوزن بالكيلو… مثال: 80" required>
+          <button class="btn sm" type="submit" style="flex:none">سجل الوزن</button>
         </form>
+        <div class="w-history" id="weightHistory"></div>
       </div>
     </div>
   </div>
@@ -566,7 +618,7 @@ bdi{unicode-bidi:isolate}
   <div class="page-head">
     <span class="chip red">لوحة صاحب الصالة</span>
     <h2 class="sec" style="margin-top:10px">كلشي <em>تحت السيطرة</em></h2>
-    <p class="sub">الأعضاء، الخلاص، الحصص، النصائح والأثمنة — أي تبديل هنا كيبان مباشرة عند الأعضاء.</p>
+    <p class="sub">الأعضاء، برنامج كل عضو بوحدو، الخلاص، الحصص، النصائح والأثمنة — أي تبديل هنا كيبان مباشرة عند العضو المعني.</p>
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="tabs" id="ownerTabs"></div>
@@ -591,6 +643,54 @@ const initials=n=>n.trim().split(/\s+/)[0][0];
 const vibrate=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/* ================= weekly programs (one per member) ================= */
+const DAYS=[
+  {id:"mon",en:"Monday",short:"Mon",ar:"الاثنين"},
+  {id:"tue",en:"Tuesday",short:"Tue",ar:"الثلاثاء"},
+  {id:"wed",en:"Wednesday",short:"Wed",ar:"الأربعاء"},
+  {id:"thu",en:"Thursday",short:"Thu",ar:"الخميس"},
+  {id:"fri",en:"Friday",short:"Fri",ar:"الجمعة"},
+  {id:"sat",en:"Saturday",short:"Sat",ar:"السبت"},
+  {id:"sun",en:"Sunday",short:"Sun",ar:"الأحد"}
+];
+const dayOf=id=>DAYS.find(d=>d.id===id)||DAYS[0];
+const todayId=()=>DAYS[(new Date().getDay()+6)%7].id;
+const EX=(name,sets,reps,kg)=>({name,sets,reps,kg:kg||0,done:false});
+const emptyWeek=()=>Object.fromEntries(DAYS.map(d=>[d.id,[]]));
+const WEEK_TEMPLATES={
+  "مبتدئين — 3 أيام":()=>{const w=emptyWeek();
+    w.mon=[EX("Squat",3,10,40),EX("Bench Press",3,10,40),EX("Lat Pulldown",3,12,35),EX("Plank",3,40)];
+    w.wed=[EX("Leg Press",3,12,80),EX("Shoulder Press",3,10,20),EX("Seated Row",3,12,40),EX("Biceps Curl",2,12,10)];
+    w.fri=[EX("Deadlift",3,8,60),EX("Incline Dumbbell",3,10,16),EX("Lat Pulldown",3,12,40),EX("Crunch",3,15)];
+    return w},
+  "Push / Pull / Legs":()=>{const w=emptyWeek();
+    w.mon=[EX("Bench Press",4,8,80),EX("Incline Dumbbell",4,10,28),EX("Shoulder Press",3,10,24),EX("Triceps Pushdown",3,12,30)];
+    w.tue=[EX("Deadlift",4,6,120),EX("Pull-Up",4,8),EX("Barbell Row",4,10,60),EX("Biceps Curl",3,12,14)];
+    w.wed=[EX("Squat",4,8,90),EX("Leg Press",4,12,160),EX("Romanian Deadlift",3,10,70),EX("Calf Raise",4,15,60)];
+    w.fri=[EX("Incline Bench Press",4,8,65),EX("Lateral Raise",4,14,10),EX("Dips",3,12),EX("Triceps Pushdown",3,12,32.5)];
+    w.sat=[EX("Lat Pulldown",4,10,65),EX("Seated Row",4,12,60),EX("Face Pull",3,15,25),EX("Hammer Curl",3,12,16)];
+    return w},
+  "حديد — 5 أيام":()=>{const w=emptyWeek();
+    w.mon=[EX("Bench Press",4,8,75),EX("Incline Dumbbell",4,10,26),EX("Cable Fly",3,14,20)];
+    w.tue=[EX("Squat",4,8,85),EX("Leg Extension",3,14,50),EX("Calf Raise",4,15,55)];
+    w.wed=[EX("Pull-Up",4,8),EX("Barbell Row",4,10,55),EX("Lat Pulldown",3,12,60)];
+    w.thu=[EX("Shoulder Press",4,10,24),EX("Lateral Raise",4,14,10),EX("Rear Delt Fly",3,15,12)];
+    w.fri=[EX("Deadlift",4,6,115),EX("Biceps Curl",3,12,14),EX("Triceps Pushdown",3,12,30)];
+    return w},
+  "بوكس + حديد":()=>{const w=emptyWeek();
+    w.mon=[EX("Corde à sauter",5,60),EX("Shadow Boxing",4,120),EX("Sac de frappe",6,90),EX("Gainage",3,45)];
+    w.tue=[EX("Squat",4,8,70),EX("Bench Press",4,8,65),EX("Seated Row",3,12,50)];
+    w.thu=[EX("Shadow Boxing",5,120),EX("Sac de frappe",6,90),EX("Pompes",4,20),EX("Gainage",3,60)];
+    w.fri=[EX("Deadlift",4,6,100),EX("Shoulder Press",3,10,22),EX("Pull-Up",3,8)];
+    w.sat=[EX("Sparring",6,120),EX("Corde à sauter",5,60),EX("Crunch",3,20)];
+    return w}
+};
+const TEMPLATE_KEYS=Object.keys(WEEK_TEMPLATES);
+function seedWeights(t,base){
+  return [0,14,28,42,56].map((ago,i)=>({exercise:"Bench Press",kg:base+i*5,date:t-(56-ago)*DAY}))
+    .concat([0,21,42].map((ago,i)=>({exercise:"Squat",kg:base+25+i*7.5,date:t-(42-ago)*DAY})));
+}
+
 /* ================= demo data ================= */
 function seed(){
   const t=now();
@@ -604,6 +704,10 @@ function seed(){
     M("هشام برادة","0688990011",44,"3 شهور — كلشي"),M("فاطمة الزهراء ناجي","0699001122",9),
     M("أنس الصقلي","0600112233",20,"شهر — حديد",true)
   ];
+  members.forEach((m,i)=>{
+    m.program=WEEK_TEMPLATES[TEMPLATE_KEYS[i%TEMPLATE_KEYS.length]]();
+    m.weights=seedWeights(t,45+(i%6)*7.5);
+  });
   const pays=[];members.forEach((m,i)=>{if(i%3!==2)pays.push({id:"p"+i,member:m.name,amount:m.plan.includes("3 شهور")?600:250,date:t-(i*2+1)*DAY,method:i%2?"كاش":"تحويل"})});
   return {
     members,payments:pays,
@@ -618,19 +722,44 @@ function seed(){
           {title:"البروتين",body:"حاول توصل لحوالي 1.6 غرام بروتين لكل كيلو من وزنك، موزعة على النهار."},
           {title:"البوكس",body:"القدمين قبل اليدين: الحركة الصحيحة كتجي من الرجلين، ماشي غير من الدراع."},
           {title:"النوم",body:"العضلة كتكبر ونتا ناعس. 7 حتى 8 سوايع نوم جزء من البرنامج، ماشي رفاهية."}],
-    readyPrograms:{
-      "مبتدئين":[{name:"Squat",sets:3,reps:10},{name:"Bench Press",sets:3,reps:10},{name:"Lat Pulldown",sets:3,reps:12},{name:"Plank",sets:3,reps:40}],
-      "حديد — Push":[{name:"Bench Press",sets:4,reps:8},{name:"Incline Dumbbell",sets:4,reps:10},{name:"Shoulder Press",sets:3,reps:10},{name:"Triceps Pushdown",sets:3,reps:12}],
-      "بوكس — لياقة":[{name:"Corde à sauter",sets:5,reps:60},{name:"Shadow Boxing",sets:4,reps:120},{name:"Sac de frappe",sets:6,reps:90},{name:"Gainage",sets:3,reps:45}]},
-    me:0,
-    myProgram:[{name:"Bench Press",sets:4,reps:8,done:true},{name:"Incline Dumbbell",sets:4,reps:10,done:false},{name:"Shoulder Press",sets:3,reps:10,done:false},{name:"Triceps Pushdown",sets:3,reps:12,done:false}],
-    weights:[{kg:60,date:t-56*DAY},{kg:65,date:t-42*DAY},{kg:67.5,date:t-35*DAY},{kg:70,date:t-28*DAY},{kg:72.5,date:t-21*DAY},{kg:75,date:t-14*DAY},{kg:77.5,date:t-7*DAY},{kg:80,date:t-1*DAY}]
+    me:0
   };
 }
 let S;
 try{S=JSON.parse(localStorage.getItem("starfitness_demo_v1"))||seed()}catch(e){S=seed()}
 const save=()=>{try{localStorage.setItem("starfitness_demo_v1",JSON.stringify(S))}catch(e){}};
 const me=()=>S.members[S.me]||S.members[0];
+/* Upgrade saved demo data: every member gets their own week + weight log.
+   The old single list / Bench-only log of the demo member is carried over. */
+(function ensureMemberPrograms(){
+  let changed=false;
+  S.members.forEach((m,i)=>{
+    if(!m.program||typeof m.program!=="object"){m.program=WEEK_TEMPLATES[TEMPLATE_KEYS[i%TEMPLATE_KEYS.length]]();changed=true}
+    DAYS.forEach(d=>{if(!Array.isArray(m.program[d.id])){m.program[d.id]=[];changed=true}});
+    if(!Array.isArray(m.weights)){m.weights=seedWeights(now(),45+(i%6)*7.5);changed=true}
+  });
+  if(Array.isArray(S.myProgram)&&S.myProgram.length){
+    me().program[todayId()]=S.myProgram.map(e=>({name:e.name,sets:e.sets,reps:e.reps,kg:e.kg||0,done:!!e.done}));
+    delete S.myProgram;changed=true;
+  }
+  if(Array.isArray(S.weights)&&S.weights.length){
+    me().weights=S.weights.map(w=>({exercise:w.exercise||"Bench Press",kg:w.kg,date:w.date}));
+    delete S.weights;changed=true;
+  }
+  if(S.readyPrograms){delete S.readyPrograms;changed=true}
+  if(changed)save();
+})();
+const progOf=m=>m.program;
+const dayEx=(m,day)=>progOf(m)[day]||[];
+const trainingDays=m=>DAYS.filter(d=>dayEx(m,d.id).length).length;
+const totalEx=m=>DAYS.reduce((a,d)=>a+dayEx(m,d.id).length,0);
+const weightsFor=(m,ex)=>m.weights.filter(w=>w.exercise===ex).sort((a,b)=>a.date-b.date);
+const lastWeight=(m,ex)=>{const w=weightsFor(m,ex);return w.length?w[w.length-1]:null};
+const exerciseNames=m=>[...new Set(DAYS.flatMap(d=>dayEx(m,d.id).map(e=>e.name)).concat(m.weights.map(w=>w.exercise)))];
+function logWeight(m,exercise,kg){
+  m.weights.push({exercise,kg,date:now()});
+  DAYS.forEach(d=>dayEx(m,d.id).forEach(e=>{if(e.name===exercise)e.kg=kg}));
+}
 
 /* ================= music (WebAudio, very low) ================= */
 let AC=null,master=null,musicOn=false,chordTimer=null;
@@ -858,6 +987,50 @@ setInterval(()=>{
 },1000);
 
 /* ================= member ================= */
+let memberDay=todayId();
+let weightEx="Bench Press";
+function weekStripHTML(m,selected,handler){
+  return DAYS.map(d=>{
+    const n=dayEx(m,d.id).length;
+    return `<button type="button" role="tab" aria-selected="${selected===d.id}"
+      class="day-btn ${selected===d.id?"on":""} ${d.id===todayId()?"today":""} ${n?"":"rest"}"
+      onclick="${handler}('${d.id}')" aria-label="${d.en} ${d.ar}">
+      <span class="en">${d.short}</span><span class="ar">${d.ar}</span>
+      <span class="cnt">${n?n+" تمارين":"راحة"}</span></button>`;
+  }).join("");
+}
+function setMemberDay(day){memberDay=day;renderMyProgram();vibrate(10)}
+function renderMyProgram(){
+  const m=me(),d=dayOf(memberDay),list=dayEx(m,memberDay);
+  $("readyBtns").innerHTML=TEMPLATE_KEYS.map((k,i)=>`<button class="mini-btn" onclick="applyMyTemplate(${i})">برنامج ${esc(k)}</button>`).join("");
+  $("memberWeek").innerHTML=weekStripHTML(m,memberDay,"setMemberDay");
+  const done=list.filter(e=>e.done).length;
+  $("myProgram").innerHTML=`
+    <div class="day-head"><b><bdi>${d.en}</bdi> — ${d.ar}</b>
+      ${memberDay===todayId()?'<span class="chip red">اليوم</span>':""}
+      ${list.length?`<span class="chip ${done===list.length?"green":""}">ساليتي <span class="num">${done}/${list.length}</span></span>`:'<span class="chip">نهار راحة</span>'}
+    </div>
+    ${list.length?list.map((e,i)=>{
+      const last=lastWeight(m,e.name);
+      return `<div class="ex-item ${e.done?"done":""}">
+        <button class="tick" onclick="toggleEx(${i})" aria-label="ساليت ${esc(e.name)}">✓</button>
+        <div class="grow"><b><bdi>${esc(e.name)}</bdi></b>
+          <span class="ex-meta">
+            <span class="chip"><span class="num">${e.sets}</span> مجموعات</span>
+            <span class="chip"><span class="num">${e.reps}</span> تكرارات</span>
+            ${e.kg?`<span class="chip amber">الهدف <span class="num">${e.kg} kg</span></span>`:""}
+            ${last?`<span class="chip green">آخر وزن <span class="num">${last.kg} kg</span></span>`:""}
+          </span></div>
+        <button class="del" onclick="delEx(${i})" aria-label="حذف ${esc(e.name)}">✕</button>
+        <div class="ex-weight">
+          <input id="qw-${i}" type="number" min="1" max="500" step="0.5" inputmode="decimal"
+            placeholder="الوزن اللي هزيتي اليوم بالكيلو" aria-label="وزن ${esc(e.name)} بالكيلو"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();quickLogWeight(${i})}">
+          <button type="button" class="btn sm ghost" onclick="quickLogWeight(${i})">سجل الوزن</button>
+        </div>
+      </div>`}).join("")
+    :`<div class="rest-box"><b>نهار راحة 🌙</b>العضلة كتكبر في الراحة. إلا بغيتي تترينا، زيد تمرين من تحت.</div>`}`;
+}
 function renderMember(){
   const m=me(),d=daysLeft(m);
   $("memberName").textContent=m.name.split(" ")[0];
@@ -870,13 +1043,7 @@ function renderMember(){
   $("daysRing").style.strokeDashoffset=327*(1-Math.min(1,Math.max(0,d)/30));
   $("daysRing").style.stroke=d<=5?"#ffb300":"#e10600";
   drawQR();
-  $("readyBtns").innerHTML=Object.keys(S.readyPrograms).map(k=>`<button class="mini-btn" onclick="applyProgram('${k}')">برنامج ${k}</button>`).join("");
-  $("myProgram").innerHTML=S.myProgram.length?S.myProgram.map((e,i)=>`
-    <div class="ex-item ${e.done?"done":""}">
-      <button class="tick" onclick="toggleEx(${i})" aria-label="ساليت ${esc(e.name)}">✓</button>
-      <div class="grow"><b>${esc(e.name)}</b><span><span class="num">${e.sets} × ${e.reps}</span> — مجموعات × تكرارات</span></div>
-      <button class="del" onclick="delEx(${i})" aria-label="حذف">✕</button>
-    </div>`).join(""):'<p style="color:var(--mut)">البرنامج خاوي — اختار برنامج واجد ولا زيد تمرين.</p>';
+  renderMyProgram();
   renderWeights();
   $("bookClasses").innerHTML=S.classes.map(c=>{
     const booked=c.booked.includes(m.name),full=c.booked.length>=c.cap;
@@ -887,27 +1054,66 @@ function renderMember(){
               :`<button class="btn sm" onclick="bookClass('${c.id}')">احجز بلاصتي</button>`}</div>`}).join("");
   $("memberTips").innerHTML=S.tips.map(t=>`<div class="tip"><b>${esc(t.title)}</b> — ${esc(t.body)}</div>`).join("");
 }
+function setWeightExercise(name){weightEx=name;renderWeights();vibrate(10)}
 function renderWeights(){
-  const w=S.weights;if(!w.length){$("weightChart").innerHTML="";return}
-  const max=Math.max(...w.map(p=>p.kg))+5,min=Math.min(...w.map(p=>p.kg))-5,W=560,H=170,P=44;
-  const X=i=>P+i*(W-2*P)/Math.max(1,w.length-1),Y=kg=>H-P-(kg-min)/(max-min)*(H-2*P);
+  const m=me(),names=exerciseNames(m);
+  if(!names.includes(weightEx))weightEx=names[0]||"Bench Press";
+  $("wExercise").innerHTML=names.map(n=>`<option value="${esc(n)}" ${n===weightEx?"selected":""}>${esc(n)}</option>`).join("");
+  const w=weightsFor(m,weightEx);
+  if(!w.length){
+    $("weightChart").innerHTML=`<div class="rest-box"><b>ما كاين حتى وزن مسجل</b>سجل أول وزن ديالك في <bdi>${esc(weightEx)}</bdi> وغادي يبدا الرسم ديال التطور من هنا.</div>`;
+    $("weightHistory").innerHTML="";return;
+  }
+  const best=Math.max(...w.map(p=>p.kg)),first=w[0].kg,last=w[w.length-1].kg,diff=last-first;
+  const max=best+5,min=Math.min(...w.map(p=>p.kg))-5,W=560,H=170,P=44;
+  const X=i=>w.length===1?W/2:P+i*(W-2*P)/(w.length-1),Y=kg=>H-P-(kg-min)/Math.max(1,(max-min))*(H-2*P);
   const pts=w.map((p,i)=>`${X(i)},${Y(p.kg)}`).join(" ");
-  $("weightChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;direction:ltr" role="img" aria-label="رسم تقدم الأوزان">
-    <polygon points="${P},${H-P} ${pts} ${X(w.length-1)},${H-P}" fill="rgba(225,6,0,.16)"/>
-    <polyline points="${pts}" fill="none" stroke="#ff2a1f" stroke-width="3.5" stroke-linecap="round"/>
-    ${w.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.kg)}" r="5" fill="#fff" stroke="#e10600" stroke-width="3"/>`).join("")}
-    <text x="${X(w.length-1)}" y="${Y(w[w.length-1].kg)-14}" fill="#fff" font-weight="900" font-size="19" text-anchor="end">${w[w.length-1].kg} kg</text></svg>
-    <p style="color:var(--mut);margin:4px 0 0">من <b class="num">${w[0].kg} kg</b> حتى <b class="num">${w[w.length-1].kg} kg</b> — زيد <b class="num">${(w[w.length-1].kg-w[0].kg).toFixed(1)} kg</b> ديال القوة 💪</p>`;
+  $("weightChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;direction:ltr" role="img" aria-label="رسم تطور وزن ${esc(weightEx)}">
+    ${w.length>1?`<polygon points="${P},${H-P} ${pts} ${X(w.length-1)},${H-P}" fill="rgba(225,6,0,.16)"/>
+    <polyline points="${pts}" fill="none" stroke="#ff2a1f" stroke-width="3.5" stroke-linecap="round"/>`:""}
+    ${w.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.kg)}" r="5" fill="#fff" stroke="#e10600" stroke-width="3"><title>${p.kg} kg — ${fmtD(p.date)}</title></circle>`).join("")}
+    <text x="${Math.min(W-8,X(w.length-1)+8)}" y="${Math.max(20,Y(last)-14)}" fill="#fff" font-weight="900" font-size="19" text-anchor="end">${last} kg</text></svg>
+    <div class="w-stats">
+      <div class="w-stat"><b class="num">${first} kg</b><span>أول وزن</span></div>
+      <div class="w-stat"><b class="num">${last} kg</b><span>آخر وزن</span></div>
+      <div class="w-stat"><b class="num" style="color:#ffcf5e">${best} kg</b><span>أحسن وزن ★</span></div>
+    </div>
+    <p style="color:var(--mut);margin:4px 0 0">${diff>0?`زدتي <b class="num" style="color:#5eeaa0">+${diff.toFixed(1)} kg</b> ديال القوة في <bdi>${esc(weightEx)}</bdi> من أول تسجيل 💪`:diff<0?`نقصتي <b class="num">${diff.toFixed(1)} kg</b> على أول تسجيل — راجع النوم والأكل والبرنامج.`:`نفس الوزن ديال أول تسجيل — زيد شوية في الحصة الجاية.`}</p>`;
+  $("weightHistory").innerHTML=`<h4 style="margin:16px 0 10px">تاريخ الأوزان — <bdi>${esc(weightEx)}</bdi></h4>`+
+    w.slice().reverse().slice(0,8).map(p=>{
+      const idx=m.weights.indexOf(p);
+      return `<div class="row-item"><div class="grow"><b class="num">${p.kg} kg</b><span><span class="num">${fmtD(p.date)}</span> · <span class="num">${fmtT(p.date)}</span></span></div>
+        ${p.kg===best?'<span class="chip amber">الأحسن ★</span>':""}
+        <button class="del" onclick="delWeight(${idx})" aria-label="حذف هاد التسجيل">✕</button></div>`;
+    }).join("");
 }
-function applyProgram(k){S.myProgram=S.readyPrograms[k].map(e=>({...e,done:false}));save();renderMember();vibrate([25,40,25]);toast("تطبق برنامج "+k+" ✓")}
-function toggleEx(i){S.myProgram[i].done=!S.myProgram[i].done;save();renderMember();vibrate(S.myProgram[i].done?[30,40,60]:15);
-  if(S.myProgram.every(e=>e.done)){burst(innerWidth/2,innerHeight/2);toast("ساليتي البرنامج كامل — برافو! ★")}}
-function delEx(i){S.myProgram.splice(i,1);save();renderMember()}
+function delWeight(idx){me().weights.splice(idx,1);save();renderMember();vibrate(20);toast("تحذف تسجيل الوزن")}
+function quickLogWeight(i){
+  const e=dayEx(me(),memberDay)[i],input=$("qw-"+i),kg=parseFloat(input.value);
+  if(!e||!(kg>0)){toast("دخل الوزن بالكيلو أولاً");input.focus();return}
+  logWeight(me(),e.name,kg);e.done=true;weightEx=e.name;
+  save();renderMember();vibrate([30,40,60]);
+  toast("تسجل "+kg+" kg في "+e.name+" 💪");
+}
+function applyMyTemplate(i){
+  const k=TEMPLATE_KEYS[i];
+  me().program=WEEK_TEMPLATES[k]();save();renderMember();vibrate([25,40,25]);
+  toast("تطبق برنامج "+k+" على الأسبوع ديالك ✓");
+}
+function toggleEx(i){
+  const list=dayEx(me(),memberDay),e=list[i];if(!e)return;
+  e.done=!e.done;save();renderMyProgram();vibrate(e.done?[30,40,60]:15);
+  if(list.length&&list.every(x=>x.done)){burst(innerWidth/2,innerHeight/2);toast("ساليتي تمارين "+dayOf(memberDay).ar+" كاملين — برافو! ★")}
+}
+function delEx(i){dayEx(me(),memberDay).splice(i,1);save();renderMember();toast("تحذف التمرين من "+dayOf(memberDay).ar)}
 $("addExForm").addEventListener("submit",e=>{e.preventDefault();
-  S.myProgram.push({name:$("exName").value.trim(),sets:+$("exSets").value,reps:+$("exReps").value,done:false});
-  $("exName").value="";save();renderMember();vibrate(25);toast("تزاد التمرين في البرنامج ✓")});
+  dayEx(me(),memberDay).push(EX($("exName").value.trim(),+$("exSets").value,+$("exReps").value));
+  $("exName").value="";save();renderMember();vibrate(25);
+  toast("تزاد التمرين في "+dayOf(memberDay).en+" — "+dayOf(memberDay).ar+" ✓")});
 $("addWeightForm").addEventListener("submit",e=>{e.preventDefault();
-  S.weights.push({kg:+$("wKg").value,date:now()});$("wKg").value="";save();renderMember();vibrate([30,40,60]);toast("تسجل الوزن — كمل هكذا 💪")});
+  const kg=parseFloat($("wKg").value);if(!(kg>0))return;
+  logWeight(me(),weightEx,kg);$("wKg").value="";save();renderMember();vibrate([30,40,60]);
+  toast("تسجل "+kg+" kg في "+weightEx+" — كمل هكذا 💪")});
 function bookClass(id){
   const c=S.classes.find(x=>x.id===id),m=me(),i=c.booked.indexOf(m.name);
   if(i>=0){c.booked.splice(i,1);toast("تلغى الحجز ديال "+c.name);vibrate(20)}
@@ -963,7 +1169,7 @@ function renewMember(id){
 
 /* ================= owner ================= */
 let ownerTab="alerts";
-const OTABS=[["alerts","⚠️ قربو يساليو"],["today","اليوم"],["members","الأعضاء"],["payments","الخلاص"],["control","التحكم"]];
+const OTABS=[["alerts","⚠️ قربو يساليو"],["today","اليوم"],["members","الأعضاء"],["programs","🏋️ برامج الأعضاء"],["payments","الخلاص"],["control","التحكم"]];
 function waLink(m){
   const phone="212"+m.phone.replace(/^0/,"").replace(/\D/g,"");
   const txt=`السلام ${m.name.split(" ")[0]}، معاك Star Fitness ★ الاشتراك ديالك ${daysLeft(m)>0?"غادي يسالي بعد "+daysLeft(m)+" نهار":"سالا"} (${fmtD(m.expiry)}). مرحباً بيك تجدد في الصالة ولا جاوبنا هنا.`;
@@ -1012,6 +1218,9 @@ function renderOwner(){
         <button class="mini-btn" onclick="exportCSV('members')">تصدير CSV</button>
       </div><div id="memberList">${S.members.map(m=>memberRow(m,memberActions(m))).join("")}</div></div>`;
   }
+  else if(ownerTab==="programs"){
+    renderOwnerPrograms(B);
+  }
   else if(ownerTab==="payments"){
     B.innerHTML=`<div class="panel"><h3>سجل الخلاص</h3><p class="hint">كل تجديد كيتسجل هنا بوحدو.</p>
       <div style="margin-bottom:16px"><button class="mini-btn" onclick="exportCSV('payments')">تصدير CSV</button></div>
@@ -1040,8 +1249,10 @@ function renderOwner(){
             <input id="clDay" placeholder="الأيام" required><input id="clTime" type="time" value="18:00" required>
             <input id="clCap" type="number" value="14" min="2" max="60" aria-label="السعة"></div>
           <button class="btn sm" type="submit">زيد الحصة</button></form></div>
-      <div class="panel"><h3>البرامج الواجدة والبيانات</h3><p class="hint">البرامج اللي يقدر العضو يختار منهم في فضاء العضو.</p>
-        ${Object.entries(S.readyPrograms).map(([k,v])=>`<div class="row-item"><div class="grow"><b>${k}</b><span>${v.map(e=>e.name).join(" · ")}</span></div><span class="chip">${v.length} تمارين</span></div>`).join("")}
+      <div class="panel"><h3>البرامج الواجدة والبيانات</h3><p class="hint">برامج أسبوعية واجدة من <bdi>Monday</bdi> حتى <bdi>Sunday</bdi>: العضو يقدر يختار واحد، ونتا تقدر تطبق أي واحد على أي عضو بوحدو من تبويب «برامج الأعضاء».</p>
+        ${TEMPLATE_KEYS.map(k=>{const w=WEEK_TEMPLATES[k]();const days=DAYS.filter(d=>w[d.id].length);const n=days.reduce((a,d)=>a+w[d.id].length,0);
+          return `<div class="row-item"><div class="grow"><b>${esc(k)}</b><span>${days.map(d=>d.en).join(" · ")}</span></div><span class="chip"><span class="num">${days.length}</span> أيام · <span class="num">${n}</span> تمرين</span></div>`}).join("")}
+        <button class="btn sm" style="margin-top:6px" onclick="ownerTab='programs';renderOwner()">بدل برنامج عضو بوحدو 🏋️</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
           <button class="mini-btn" onclick="exportCSV('members')">نسخة الأعضاء CSV</button>
           <button class="mini-btn" onclick="exportCSV('payments')">نسخة الخلاص CSV</button>
@@ -1053,9 +1264,123 @@ function renderOwner(){
       save();renderOwner();vibrate([30,40,60]);toast("تزادت الحصة — بانت عند الأعضاء ✓")});
   }
 }
+/* ---- coach: edit ONE member's weekly program ---- */
+let ownerProgId=null,ownerDay="mon";
+const ownerProgMember=()=>S.members.find(m=>m.id===ownerProgId)||S.members[0];
+function openMemberProgram(id){ownerProgId=id;ownerDay=todayId();ownerTab="programs";renderOwner();vibrate(15);
+  setTimeout(()=>{const el=$("progEditor");if(el)el.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"})},60)}
+function selectProgMember(id){ownerProgId=id;renderOwner();vibrate(10)}
+function setOwnerDay(day){ownerDay=day;renderOwner();vibrate(10)}
+function renderOwnerPrograms(B){
+  if(!S.members.length){B.innerHTML='<div class="panel"><h3>برامج الأعضاء</h3><p class="hint">ما كاين حتى عضو بعد.</p></div>';return}
+  const m=ownerProgMember();ownerProgId=m.id;
+  const d=dayOf(ownerDay),list=dayEx(m,ownerDay);
+  const lastWeights=exerciseNames(m).map(n=>({n,w:lastWeight(m,n)})).filter(x=>x.w)
+    .sort((a,b)=>b.w.date-a.w.date).slice(0,6);
+  B.innerHTML=`
+  <div class="panel">
+    <h3>برنامج كل عضو بوحدو 🏋️</h3>
+    <p class="hint">اختار العضو، من بعد اختار النهار من <bdi>Monday</bdi> حتى <bdi>Sunday</bdi> وبدل ليه التمارين والمجموعات والتكرارات والوزن المستهدف. التبديل كيبان غير عند هاد العضو في فضاء العضو ديالو، ماشي عند الأعضاء الآخرين.</p>
+    <div class="field"><label for="progMemberSelect">العضو</label>
+      <select id="progMemberSelect" onchange="selectProgMember(this.value)">
+        ${S.members.map(x=>`<option value="${x.id}" ${x.id===m.id?"selected":""}>${esc(x.name)} — ${trainingDays(x)} أيام تدريب · ${totalEx(x)} تمرين</option>`).join("")}
+      </select></div>
+    <details class="prog-all"><summary>شوف الأعضاء كاملين وبرنامج كل واحد</summary>
+    <div class="prog-member-grid">
+      ${S.members.map(x=>`<button type="button" class="prog-member ${x.id===m.id?"on":""}" onclick="selectProgMember('${x.id}')">
+        <span class="avatar">${initials(x.name)}</span>
+        <span class="grow"><b>${esc(x.name)}</b><span>${esc(x.plan)}<br><span class="num">${trainingDays(x)}</span> أيام · <span class="num">${totalEx(x)}</span> تمرين في الأسبوع</span></span>
+        ${x.id===m.id?'<span class="chip red">كيتبدل دابا</span>':""}
+      </button>`).join("")}
+    </div></details>
+  </div>
+  <div class="panel" id="progEditor">
+    <h3>برنامج ${esc(m.name)}</h3>
+    <p class="hint">طبق عليه برنامج واجد كامل، ولا قاد ليه كل نهار بوحدو من تحت.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      ${TEMPLATE_KEYS.map((k,i)=>`<button class="mini-btn" onclick="ownerApplyTemplate(${i})">طبق: ${esc(k)}</button>`).join("")}
+    </div>
+    <div class="week-strip" role="tablist" aria-label="أيام أسبوع العضو">${weekStripHTML(m,ownerDay,"setOwnerDay")}</div>
+    <div class="day-head"><b><bdi>${d.en}</bdi> — ${d.ar}</b>
+      ${list.length?`<span class="chip"><span class="num">${list.length}</span> تمارين</span>`:'<span class="chip">نهار راحة</span>'}
+      ${list.length?`<button class="mini-btn danger" onclick="ownerClearDay()">خليه نهار راحة</button>`:""}
+    </div>
+    ${list.length?list.map((e,i)=>{
+      const last=lastWeight(m,e.name);
+      return `<div class="owner-ex">
+        <div class="ex-name-field"><label for="oe-name-${i}">اسم التمرين</label>
+          <input id="oe-name-${i}" value="${esc(e.name)}"></div>
+        <div><label for="oe-sets-${i}">المجموعات</label>
+          <input id="oe-sets-${i}" type="number" min="1" max="20" value="${e.sets}"></div>
+        <div><label for="oe-reps-${i}">التكرارات</label>
+          <input id="oe-reps-${i}" type="number" min="1" max="200" value="${e.reps}"></div>
+        <div><label for="oe-kg-${i}">الوزن kg</label>
+          <input id="oe-kg-${i}" type="number" min="0" max="500" step="0.5" value="${e.kg||""}" placeholder="—"></div>
+        <div class="ex-actions">
+          <button class="btn sm" onclick="ownerSaveEx(${i})">حفظ التبديل</button>
+          <button class="mini-btn danger" onclick="ownerDelEx(${i})">حذف التمرين</button>
+          ${last?`<span class="chip green">آخر وزن سجلو العضو: <span class="num">${last.kg} kg</span> · <span class="num">${fmtD(last.date)}</span></span>`:'<span class="chip">العضو ما سجل حتى وزن في هاد التمرين</span>'}
+        </div>
+      </div>`}).join("")
+    :`<div class="rest-box"><b>نهار راحة عند ${esc(m.name.split(" ")[0])}</b>زيد ليه تمرين من تحت إلا بغيتي هاد النهار يولي نهار تدريب.</div>`}
+    <form class="owner-ex-form" onsubmit="return ownerAddEx(event)">
+      <input id="oeNewName" placeholder="تمرين جديد لهاد العضو في ${d.ar}…" required aria-label="اسم التمرين الجديد">
+      <input id="oeNewSets" type="number" min="1" max="20" value="4" aria-label="المجموعات" title="المجموعات">
+      <input id="oeNewReps" type="number" min="1" max="200" value="10" aria-label="التكرارات" title="التكرارات">
+      <input id="oeNewKg" type="number" min="0" max="500" step="0.5" placeholder="kg" aria-label="الوزن المستهدف بالكيلو" title="الوزن المستهدف">
+      <button class="btn sm" type="submit">زيد التمرين</button>
+    </form>
+    <p style="color:var(--mut);font-size:13px;margin:8px 0 0">الخانات: اسم التمرين · المجموعات · التكرارات · الوزن المستهدف بالكيلو</p>
+  </div>
+  <div class="panel">
+    <h3>تطور أوزان ${esc(m.name.split(" ")[0])}</h3>
+    <p class="hint">آخر وزن سجلو العضو في كل تمرين، باش تعرف واش تزاد ليه الحمل ولا لا.</p>
+    ${lastWeights.length?lastWeights.map(x=>{
+      const all=weightsFor(m,x.n),best=Math.max(...all.map(w=>w.kg));
+      return `<div class="row-item"><div class="grow"><b><bdi>${esc(x.n)}</bdi></b>
+        <span>آخر تسجيل <span class="num">${fmtD(x.w.date)}</span> · <span class="num">${all.length}</span> تسجيلات</span></div>
+        <span class="chip green">آخر وزن <span class="num">${x.w.kg} kg</span></span>
+        <span class="chip amber">الأحسن <span class="num">${best} kg</span></span></div>`}).join("")
+    :'<p style="color:var(--mut)">هاد العضو ما سجل حتى وزن بعد.</p>'}
+  </div>`;
+}
+function ownerApplyTemplate(i){
+  const m=ownerProgMember(),k=TEMPLATE_KEYS[i];
+  m.program=WEEK_TEMPLATES[k]();save();renderOwner();vibrate([30,40,60]);
+  toast("تطبق برنامج "+k+" على "+m.name+" بوحدو ✓");
+}
+function ownerSaveEx(i){
+  const m=ownerProgMember(),e=dayEx(m,ownerDay)[i];if(!e)return;
+  const name=$("oe-name-"+i).value.trim();if(!name){toast("اسم التمرين ما يقدرش يكون خاوي");return}
+  e.name=name;
+  e.sets=Math.max(1,+$("oe-sets-"+i).value||e.sets);
+  e.reps=Math.max(1,+$("oe-reps-"+i).value||e.reps);
+  e.kg=Math.max(0,parseFloat($("oe-kg-"+i).value)||0);
+  save();renderOwner();vibrate([30,40,60]);
+  toast("تبدل "+e.name+" عند "+m.name+" — غادي يبان ليه في البرنامج ديالو ✓");
+}
+function ownerDelEx(i){
+  const m=ownerProgMember(),e=dayEx(m,ownerDay)[i];
+  dayEx(m,ownerDay).splice(i,1);save();renderOwner();vibrate(25);
+  toast("تحذف "+(e?e.name:"التمرين")+" من برنامج "+m.name);
+}
+function ownerClearDay(){
+  const m=ownerProgMember();m.program[ownerDay]=[];save();renderOwner();vibrate(25);
+  toast(dayOf(ownerDay).ar+" ولا نهار راحة عند "+m.name);
+}
+function ownerAddEx(ev){
+  ev.preventDefault();
+  const m=ownerProgMember();
+  const name=$("oeNewName").value.trim();if(!name)return false;
+  dayEx(m,ownerDay).push(EX(name,+$("oeNewSets").value,+$("oeNewReps").value,parseFloat($("oeNewKg").value)||0));
+  save();renderOwner();vibrate([30,40,60]);
+  toast("تزاد "+name+" في "+dayOf(ownerDay).en+" عند "+m.name+" بوحدو ✓");
+  return false;
+}
 function memberActions(m){
   return `<div style="display:flex;gap:6px;flex-wrap:wrap">
     <a class="wa" href="${waLink(m)}" target="_blank" rel="noopener">💬</a>
+    <button class="mini-btn" onclick="openMemberProgram('${m.id}')">🏋️ البرنامج ديالو</button>
     <button class="mini-btn" onclick="renewMember('${m.id}');renderOwner()">جدد</button>
     <button class="mini-btn" onclick="toggleFreeze('${m.id}')">${m.frozen?"فك التجميد":"تجميد ❄"}</button>
     <button class="mini-btn" onclick="memberForm('${m.id}')">تعديل</button>
@@ -1089,7 +1414,8 @@ function memberForm(id){
     if(m){m.name=$("fName").value.trim();m.phone=$("fPhone").value.trim();m.plan=$("fPlan").value;save();closeModal();renderOwner();toast("تعدل العضو ✓")}
     else{
       const nm={id:Math.random().toString(36).slice(2,9),name:$("fName").value.trim(),phone:$("fPhone").value.trim(),
-        plan:$("fPlan").value,expiry:now()+ (+$("fDays").value)*DAY,frozen:false,joined:now()};
+        plan:$("fPlan").value,expiry:now()+ (+$("fDays").value)*DAY,frozen:false,joined:now(),
+        program:WEEK_TEMPLATES[TEMPLATE_KEYS[0]](),weights:[]};
       S.members.unshift(nm);
       const price=S.prices.find(p=>p.name===nm.plan);
       S.payments.unshift({id:"p"+now(),member:nm.name,amount:price?price.amount:250,date:now(),method:"كاش"});

@@ -564,7 +564,7 @@ footer .foot-links button:hover{color:#ff8a83}
   .slide p{font-size:15px}
   #authBtn{max-width:104px}
 }
-.price .cash-box{border:1px dashed rgba(255,179,0,.6);background:rgba(255,179,0,.1);color:#ffe1a1;border-radius:16px;padding:13px 15px;font-weight:900;line-height:1.85;text-align:center}
+.price .plan-img{display:block;width:100%;height:132px;object-fit:cover;border-radius:16px;border:1px solid var(--line);filter:saturate(1.05) contrast(1.05)}
 
 #auth{background:#050505!important}
 #auth::before{background:linear-gradient(0deg,rgba(0,0,0,.97),rgba(0,0,0,.9) 55%,rgba(0,0,0,.82))!important}

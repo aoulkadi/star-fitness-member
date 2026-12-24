@@ -18,11 +18,8 @@
   <div class="bars" id="introBars"></div><button id="introPause" aria-label="إيقاف المقدمة مؤقتاً" aria-pressed="false">إيقاف مؤقت</button>
   <div id="introSlides"></div>
   <div class="intro-foot">
-    <div id="introMode">نسخة العضو</div>
-    <div id="introHint">اختار النسخة ديالك: العضو عندو كود QR والبرنامج والحجز، وصاحب الصالة عندو الأعضاء والخلاص والتحكم. الدخول بالإيميل وكلمة السر، وكيوصلك كود من 6 أرقام في Gmail ديالك.</div>
     <div class="intro-actions">
-      <button id="enterMember" class="intro-btn primary" onclick="enterSite('member')">★ تسجيل الدخول كعضو<small>كود QR · البرنامج · حجز البوكس</small></button>
-      <button id="enterOwner" class="intro-btn" onclick="enterSite('owner')">تسجيل الدخول كصاحب الصالة<small>الأعضاء · الخلاص · التحكم الكامل</small></button>
+      <button id="enterSiteBtn" class="intro-btn primary" onclick="enterSite()">★ تسجيل الدخول<small>بالإيميل وكلمة السر · كود 6 أرقام في Gmail ديالك</small></button>
     </div>
     <div class="intro-secondary">
       <button id="browseBtn" onclick="dismissIntro()">تخطي المقدمة — شوف الصالة والأثمنة</button>
@@ -117,7 +114,7 @@
       </div>
       <p class="auth-note">في الإيميل غير انسخ الكود من 6 أرقام ورجع لصقو هنا — بلا ما تضغط زر التأكيد إلا بان ليك في الإيميل. الكود صالح 15 دقيقة وما كيخدم غير مرة وحدة. إلا ما بانش في Gmail ديالك، شوف حتى Spam ولا Promotions، ولا طلب كود جديد من فوق.</p>
     </div>
-    <p class="auth-note">كود QR ديال العضو ولوحة صاحب الصالة كيتفتحو غير بالحساب الحقيقي وكود Gmail — حتى واحد ما يدخل بلا حساب.</p>
+    <p class="auth-note">الدخول كيكون غير بالحساب الحقيقي وكود Gmail — حتى واحد ما يدخل بلا حساب.</p>
   </div></div>
 </div>
 
@@ -199,7 +196,7 @@
         <button onclick="document.getElementById('prices').scrollIntoView({behavior:'smooth'})">الأثمنة والعروض</button>
         <button onclick="go('member')">فضاء العضو — كود QR ديالي</button>
         <button onclick="openAuth('signup')">قاد حساب جديد بالإيميل</button>
-        <button onclick="openAuth('login')">تسجيل الدخول كعضو</button>
+        <button onclick="openAuth('login')">تسجيل الدخول</button>
       </div>
     </div>
     <div>

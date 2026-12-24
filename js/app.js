@@ -650,11 +650,6 @@ function renderNav(){
   $("topNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')">${v[1]}</button>`).join("");
   $("bottomNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')"><span class="ic">${v[2]}</span>${v[1]}</button>`).join("");
   document.body.dataset.mode=mode;
-  const mb=$("modeBtn");
-  mb.style.display=lockedMode?"none":"";
-  mb.textContent=innerWidth<640?(mode==="owner"?"نسخة العضو":"صاحب الصالة ★"):(mode==="owner"?"بدل لنسخة العضو":"بدل لنسخة صاحب الصالة ★");
-  const badge=$("modeBadge");
-  if(badge)badge.textContent=mode==="owner"?"نسخة صاحب الصالة ★":"نسخة العضو";
   const im=$("introMode");
   if(im)im.textContent=lockedMode==="owner"?"نسخة صاحب الصالة ★ — الأعضاء والخلاص والتحكم"
     :lockedMode==="member"?"نسخة العضو — كود QR والبرنامج والحجز"
@@ -702,12 +697,6 @@ function exitDemo(){
   demoMode=false;restoreRealData();closeModal();updateAuthUI();applyMode(lockedMode||"member",false);go("home");renderHome();
   toast("تسجلتي الخروج");
 }
-$("modeBtn").addEventListener("click",()=>{
-  const target=mode==="owner"?"member":"owner";
-  if(!currentUser){intendedMode=target;intendedView=target==="owner"?"owner":"member";openAuth("login");return}
-  if(target==="owner"&&!isOwnerAccount()){toast(OWNER_DENIED);vibrate([70,50,70]);return}
-  applyMode(target,true);
-});
 renderNav();
 function go(v){
   if((v==="owner"||v==="door")&&hasAccess()&&!canOwner()){

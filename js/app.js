@@ -247,13 +247,14 @@ const SUPABASE_KEY="sb_publishable_xMkMRd2ouzOtQ3k4fHFsfA_FQYf5jxh";
 let sb=null;
 try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){sb=null}
 let currentUser=null;          /* signed-in Supabase user, or null */
-let intendedMode="member";     /* where to land after login */
+/* No member/owner choice anywhere: one login, and the account itself
+   (Supabase app_metadata role) decides what opens after sign-in. */
 let demoMode=false;            /* demo entry removed: real account only, never set true */
 let realS=null;                /* real dataset parked while demo runs on seed() */
 function restoreRealData(){if(realS){S=realS;realS=null}}
 let selectedPlan="";           /* plan picked on pricing: interest only, never activates */
 let pendingBooking="";         /* boxing class picked before login/demo */
-let intendedView="member";
+let intendedView="auto";   /* auto = land by account role; or a specific view */
 let authCtx={type:"signup",email:""};  /* signup | email | recovery */
 let suppressAuthProceed=false; /* password step: session exists briefly, code still required */
 /* Owner dashboard opens only for the account Supabase marks as owner
@@ -294,9 +295,7 @@ function authErrorText(err){
   if(m.includes("failed to fetch")||m.includes("network"))return "مشكل في الاتصال. تأكد من الإنترنت وعاود.";
   return "وقع مشكل: "+((err&&err.message)||"عاود المحاولة");
 }
-const authRedirect=()=>intendedMode==="owner"
-  ?"https://aoulkadi.github.io/star-fitness/?mode=owner"
-  :"https://aoulkadi.github.io/star-fitness-member/?mode=member";
+const authRedirect=()=>"https://aoulkadi.github.io/star-fitness-member/";
 function needSb(){
   if(sb)return true;
   authMsg("تعذر الاتصال بخدمة تسجيل الدخول. تأكد من الإنترنت وعاود تحميل الصفحة.");
@@ -381,13 +380,16 @@ function proceedAfterAuth(welcome){
   if(Date.now()-lastProceed<1600)return; /* form + auth listener can both fire */
   lastProceed=Date.now();
   demoMode=false;restoreRealData();
-  updateAuthUI();
   closeAuth();
-  if(intendedMode==="owner"&&!isOwnerAccount()){
-    intendedMode="member";intendedView="member";welcome=OWNER_DENIED;
-  }
-  applyMode(intendedMode,false);
-  go(intendedView);
+  const owner=isOwnerAccount();
+  mode=owner?"owner":"member";
+  updateAuthUI();
+  let dest=intendedView;
+  if(pendingBooking)dest="member";
+  else if(!dest||dest==="auto")dest=owner?"owner":"member";
+  else if((dest==="owner"||dest==="door")&&!owner){dest="member";welcome=OWNER_DENIED}
+  intendedView="auto";
+  go(dest);
   if(pendingBooking){const id=pendingBooking;pendingBooking="";setTimeout(()=>{go("member");const c=S.classes.find(x=>x.id===id);if(c&&!c.booked.includes(me().name))bookClass(id)},80)}
   if(selectedPlan)welcome=(welcome||"مرحباً بيك")+" — العرض المختار: "+selectedPlan+". مرحباً بيك توجه للصالة تخلص تمّا كاش، وصاحب الصالة غادي يفتح ليك الاشتراك مباشرة.";
   vibrate([50,60,50,60,140]);beep(true);burst(innerWidth/2,innerHeight*.45);
@@ -513,10 +515,11 @@ function updateAuthUI(){
   }else{
     b.textContent="تسجيل الدخول";b.classList.remove("signed");b.title="";
   }
+  if(typeof mode!=="undefined")mode=currentUser&&isOwnerAccount()?"owner":"member";
   if(typeof renderNav==="function"&&typeof mode!=="undefined")renderNav();
 }
 function authButtonClick(){
-  if(!currentUser){intendedMode=mode;intendedView=mode==="owner"?"owner":"member";openAuth("login");return}
+  if(!currentUser){intendedView="auto";openAuth("login");return}
   const n=authName();
   openModal(`<h3>${n?esc(n):"الحساب ديالي"} ★</h3>
     <div class="row-item"><div class="avatar">${initials(n||currentUser.email)}</div>
@@ -537,7 +540,7 @@ async function saveRecoveryPassword(){
 }
 async function logout(){
   if(sb)await sb.auth.signOut();
-  currentUser=null;demoMode=false;restoreRealData();updateAuthUI();closeModal();
+  currentUser=null;demoMode=false;restoreRealData();intendedView="auto";updateAuthUI();closeModal();
   go("home");vibrate(25);
   toast("تسجلتي الخروج. مرحباً بيك في أي وقت ★");
 }
@@ -575,7 +578,7 @@ async function initAuth(){
   updateAuthUI();
   const hash=new URLSearchParams(location.hash.replace(/^#/,""));
   if(hash.get("error_description")){
-    intendedMode=mode;intendedView=mode==="owner"?"owner":"member";
+    intendedView="auto";
     openAuth("login");
     authMsg("الرابط اللي ضغطتي عليه سالات الصلاحية ديالو. سجل الدخول، ولا طلب كود جديد من 6 أرقام في Gmail ديالك.");
     history.replaceState(null,"",location.pathname+location.search);
@@ -590,7 +593,7 @@ async function initAuth(){
       proceedAfterAuth("تأكد الإيميل ديالك ✓ مرحباً بيك في Star Fitness ★");
     }
     if(event==="PASSWORD_RECOVERY"){
-      intendedMode=mode;intendedView=mode==="owner"?"owner":"member";
+      intendedView="auto";
       closeAuth();
       openModal(`<h3>قاد كلمة سر جديدة</h3>
         <p style="color:var(--mut)">وصلتي من رابط Gmail، يعني الإيميل ديالك تأكد. قاد كلمة سر جديدة ودخل بيها من هنا لقدام.</p>
@@ -637,64 +640,26 @@ showSlide(0);
 
 /* ================= navigation ================= */
 const VIEWS=[["home","الرئيسية","★"],["member","فضاء العضو","★"],["door","الباب","★"],["owner","صاحب الصالة","★"]];
-/* Two publishable versions of the same site:
-   ?mode=member  -> regular user only (home + member space, no owner/door controls, locked)
-   ?mode=owner   -> gym owner (everything, locked)
-   no parameter  -> choose on the intro screen, switch anytime from the header */
-const lockedMode=["member","owner"].includes(new URLSearchParams(location.search).get("mode"))
-  ?new URLSearchParams(location.search).get("mode"):null;
-let mode=lockedMode||"member";
-const allowedViews=()=>mode==="owner"&&canOwner()?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
+/* One site, one login: what opens is decided by the signed-in account
+   alone. A member account only ever gets home + member space; the owner
+   panel and door open only for the account marked owner server-side. */
+let mode="member";
+const allowedViews=()=>canOwner()?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
 function renderNav(){
   const vs=allowedViews();
   $("topNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')">${v[1]}</button>`).join("");
   $("bottomNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')"><span class="ic">${v[2]}</span>${v[1]}</button>`).join("");
   document.body.dataset.mode=mode;
-  const im=$("introMode");
-  if(im)im.textContent=lockedMode==="owner"?"نسخة صاحب الصالة ★ — الأعضاء والخلاص والتحكم"
-    :lockedMode==="member"?"نسخة العضو — كود QR والبرنامج والحجز"
-    :"جوج نسخ: العضو وصاحب الصالة — اختار ديالك";
-  const ih=$("introHint");
-  if(ih)ih.textContent=lockedMode==="owner"
-    ?"هادي نسخة صاحب الصالة: الدخول بالإيميل وكلمة السر، ومن بعد كود من 6 أرقام في Gmail ديالك. اللوحة كتفتح غير لحساب صاحب الصالة المصرّح بيه."
-    :lockedMode==="member"
-    ?"هادي نسخة العضو: الدخول بالإيميل وكلمة السر، وكيوصلك كود من 6 أرقام في Gmail ديالك، انسخو ولصقو في الموقع باش يفتح ليك كود QR والبرنامج والحجز."
-    :"اختار النسخة ديالك: العضو عندو كود QR والبرنامج والحجز، وصاحب الصالة عندو الأعضاء والخلاص والتحكم. الدخول بالإيميل وكلمة السر، وكيوصلك كود من 6 أرقام في Gmail ديالك.";
-  if(lockedMode){
-    const other=lockedMode==="owner"?"enterMember":"enterOwner";
-    const el=$(other);if(el)el.remove();
-    const keep=$(lockedMode==="owner"?"enterOwner":"enterMember");
-    if(keep)keep.style.gridColumn="1/-1";
-    if(keep)keep.innerHTML=lockedMode==="owner"
-      ?"تسجيل الدخول كصاحب الصالة<small>الأعضاء · الخلاص كاش · التحكم الكامل</small>"
-      :"تسجيل الدخول كعضو ★<small>كود QR · البرنامج · حجز البوكس</small>";
-  }
+  const cur=document.querySelector(".view.on");
+  if(cur)document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===cur.id.replace("view-","")));
 }
-function applyMode(m,announce){
-  mode=m;renderNav();
-  const current=document.querySelector(".view.on");
-  const cur=current?current.id.replace("view-",""):"home";
-  go(allowedViews().some(v=>v[0]===cur)?cur:"home");
-  if(announce)toast(m==="owner"?"نسخة صاحب الصالة — التحكم كامل عندك ★":"نسخة العضو — هكذا كيشوفها العضو العادي");
-}
-function enterSite(m){
-  intendedMode=m;intendedView=m==="owner"?"owner":"member";
+function enterSite(){
   endIntro();
-  if(!currentUser){openAuth("login");return} /* email + password, then 6-digit Gmail code */
-  if(m==="owner"&&!isOwnerAccount()){
-    toast(OWNER_DENIED);applyMode("member",false);go("member");return;
-  }
-  applyMode(m,false);go(intendedView);
-}
-function enterDemo(m){
-  /* Demo entry removed on purpose: nobody reaches the member QR or the
-     owner panel without a real account + Gmail code. */
-  intendedMode=m;intendedView=m==="owner"?"owner":"member";
-  endIntro();openAuth("login");
-  authMsg("الدخول غير بالحساب الحقيقي: الإيميل وكلمة السر، ومن بعد انسخ كود 6 أرقام من Gmail ديالك ولصقو هنا.","info");
+  if(!currentUser){intendedView="auto";openAuth("login");return} /* email + password, then 6-digit Gmail code */
+  go(isOwnerAccount()?"owner":"member");
 }
 function exitDemo(){
-  demoMode=false;restoreRealData();closeModal();updateAuthUI();applyMode(lockedMode||"member",false);go("home");renderHome();
+  demoMode=false;restoreRealData();closeModal();intendedView="auto";updateAuthUI();go("home");renderHome();
   toast("تسجلتي الخروج");
 }
 renderNav();
@@ -703,7 +668,7 @@ function go(v){
     toast(OWNER_DENIED);vibrate([70,50,70]);v="member";
   }
   if(!allowedViews().some(x=>x[0]===v))v="home";
-  if(v!=="home"&&!hasAccess()){intendedMode=mode;intendedView=v;openAuth("login");return}
+  if(v!=="home"&&!hasAccess()){intendedView=v;openAuth("login");return}
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
   document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   window.scrollTo({top:0,behavior:reduced?"auto":"smooth"});vibrate(10);
@@ -731,7 +696,7 @@ const spotsText=c=>{const left=Math.max(0,c.cap-c.booked.length);return left===0
 function bookFromHome(id){
   const c=S.classes.find(x=>x.id===id);if(!c)return;
   if(hasAccess()){go("member");if(!c.booked.includes(me().name))setTimeout(()=>bookClass(id),60);return}
-  pendingBooking=id;intendedMode="member";intendedView="member";
+  pendingBooking=id;intendedView="member";
   openAuth("login");
   authMsg("سجل الدخول بحسابك، وغادي تتحجز ليك بلاصتك في "+c.name+" ("+nextClassText(c)+").","info");
 }

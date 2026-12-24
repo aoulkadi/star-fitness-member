@@ -54,7 +54,6 @@ nav.top button.on{background:var(--red)}
 @keyframes fillbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 #skip{position:absolute;z-index:6;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));inset-inline-end:20px;background:var(--red);color:#fff;border:0;border-radius:999px;padding:14px 30px;font-weight:900;font-size:17px;box-shadow:0 14px 36px rgba(225,6,0,.55);transition:.25s}
 #skip:active{transform:scale(.95)}
-#introHint{position:absolute;z-index:6;bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));inset-inline-start:20px;color:#cfcfd6;font-size:13px;font-weight:700}
 /* ---------- generic ---------- */
 .view{display:none}
 .view.on{display:block;animation:viewIn .55s cubic-bezier(.2,.9,.25,1)}
@@ -223,7 +222,6 @@ footer{padding:54px 0 90px;text-align:center;color:var(--mut);border-top:1px sol
 .bars i.run b{animation-duration:7s}
 .intro-foot{position:absolute;z-index:6;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 #skip{position:static;flex:none}
-#introHint{position:static;color:#e3e3e9;font-size:13px;font-weight:700;line-height:1.6;text-shadow:0 1px 10px rgba(0,0,0,.9)}
 @media(min-width:900px){
   .slide .cap{left:56px;right:56px;bottom:calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .intro-foot{padding-inline:56px}
@@ -286,7 +284,6 @@ section{padding:clamp(48px,7vw,76px) 0}
   .bottom-nav{inset-inline:8px;padding:6px}
   .bottom-nav button{font-size:12px;min-width:0;padding-inline:1px;white-space:nowrap}
   .slide .cap{left:18px;right:18px}
-  #introHint{font-size:12px}
   #skip{padding:13px 22px;font-size:15px}
 }
 
@@ -488,22 +485,18 @@ body[data-mode="owner"] header{border-bottom:2px solid var(--gold)}
 .bars i.run b{animation-duration:3.6s!important}
 #introPause{width:auto!important;height:44px!important;border-radius:999px!important;padding:0 16px;font-size:13px!important;background:rgba(0,0,0,.82)!important}
 .intro-foot{flex-direction:column!important;align-items:stretch!important;gap:10px}
-#introMode{align-self:flex-start;background:#fff;color:#111;border-radius:999px;padding:6px 14px;font-weight:900;font-size:13px}
-body[data-mode="owner"] #introMode{background:var(--gold)}
-.intro-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.intro-actions{display:grid!important;grid-template-columns:1fr;gap:10px;width:100%}
 .intro-btn{line-height:1.5;padding:12px 14px!important}
 .intro-btn small{display:block;font-size:12px;font-weight:800;opacity:.88}
-#enterOwner{background:rgba(42,29,0,.88);border-color:var(--gold);color:#ffe1a1}
 .intro-secondary{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;width:100%}
 .intro-secondary button{border:1px solid rgba(255,255,255,.5);background:rgba(0,0,0,.72);color:#fff;border-radius:999px;padding:11px 8px;font-weight:900;font-size:13.5px;line-height:1.5}
 .intro-secondary button:hover{border-color:#fff}
-.slide .cap{bottom:calc(252px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
+.slide .cap{bottom:calc(176px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
 @media(max-width:640px){
   .intro-secondary{grid-template-columns:1fr 1fr}
   .intro-secondary #browseBtn{grid-column:1/-1}
-  .slide .cap{bottom:calc(306px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;padding:16px 18px}
+  .slide .cap{bottom:calc(196px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important;padding:16px 18px}
   .slide h2{font-size:clamp(30px,8vw,42px)}
-  #introHint{font-size:12px}
 }
 .space{background:#1c1c20}
 .space img{z-index:0;opacity:1}
@@ -548,11 +541,10 @@ footer .foot-links button:hover{color:#ff8a83}
 .space{transform-style:flat!important;background-size:cover;background-position:center}
 .space .cap{transform:none!important}
 @media(max-width:640px){
-  #introHint{display:none}
   .intro-btn{padding:10px 8px!important;font-size:15px}
   .intro-btn small{font-size:11px}
   .intro-secondary button{padding:9px 6px;font-size:12.5px}
-  .slide .cap{bottom:calc(292px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
+  .slide .cap{bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))!important}
   .slide h2{font-size:clamp(28px,7.5vw,38px)}
   .slide p{font-size:15px}
   #authBtn{max-width:104px}

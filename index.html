@@ -65,7 +65,7 @@
     <p class="sub reveal">الاشتراك ديالك ولا رقمي: ساهل عليك، وساهل على صاحب الصالة.</p>
     <div class="grid g3">
       <div class="step reveal"><div class="n">1</div><h3>تسجل مرة وحدة</h3><p>صاحب الصالة كيدخل الاسم والنمرة وتاريخ الخلاص — بلا تصويرة، الخصوصية ديالك محفوظة — وكيوصلك الرابط ديالك في واتساب.</p></div>
-      <div class="step reveal"><div class="n">2</div><h3>QR كيتبدل كل 30 ثانية</h3><p>في الباب كتوري QR ديالك، كيتسكاني، والتلفون كيهتز: أخضر يعني دخل، أحمر يعني سالا الاشتراك.</p></div>
+      <div class="step reveal"><div class="n">2</div><h3>QR مربوط بالتوقيت وكيتبدل كل 30 ثانية</h3><p>حتى ونتا خارج الموقع الكود كيبقى يتبدل، وملي ترجع كتلقى الكود ديال دابا. في الباب كتوري QR ديالك، كيتسكاني، والتلفون كيهتز: أخضر يعني دخل، أحمر يعني سالا الاشتراك.</p></div>
       <div class="step reveal"><div class="n">3</div><h3>تجديد بلا ما تضيع</h3><p>قبل ما يسالي الاشتراك كيوصلك تذكير في واتساب، وكتجدد وكيطلع ليك QR جديد مباشرة.</p></div>
     </div>
   </div></section>
@@ -109,6 +109,15 @@
       <div class="ring-wrap">
         <svg width="118" height="118"><circle cx="59" cy="59" r="52" fill="none" stroke="#26262b" stroke-width="9"/><circle id="daysRing" cx="59" cy="59" r="52" fill="none" stroke="#e10600" stroke-width="9" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="60"/></svg>
         <div class="mid"><div><b class="num" id="daysLeft">—</b><br><span>نهار باقي</span></div></div>
+      </div>
+      <div class="qr-clock">
+        <div class="qr-clock-top">
+          <span class="live-dot" aria-hidden="true"></span>
+          <div class="qr-clock-txt"><span>التوقيت الآن — مباشر</span><b class="num" id="qrClock">--:--:--</b></div>
+          <span class="chip red">QR جديد بعد <span class="num" id="qrCountTop">30</span> ثانية</span>
+        </div>
+        <div class="qr-bar" aria-hidden="true"><i id="qrBar"></i></div>
+        <p class="qr-valid">هاد الكود صالح من <b class="num" id="qrFrom">--:--:--</b> حتى <b class="num" id="qrUntil">--:--:--</b> — مربوط بالتوقيت، حتى إلا خرجتي من الموقع ورجعتي غادي تلقاه تبدل.</p>
       </div>
       <canvas id="qrCanvas" width="460" height="460" aria-label="QR الدخول"></canvas>
       <div><span class="chip green" id="subStatus">الاشتراك خدام</span></div>

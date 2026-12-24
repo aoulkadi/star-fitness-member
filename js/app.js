@@ -337,11 +337,18 @@ addEventListener("scroll",()=>{
   const img=$("heroImg");if(img&&!reduced&&scrollY<innerHeight)img.style.transform=`translateY(${scrollY*.28}px) scale(1.06)`;
 },{passive:true});
 
-/* ================= QR (rotating demo) ================= */
-let qrSeed=0,qrLeft=30;
+/* ================= QR (rotating, tied to the clock) =================
+   The code is derived from the current 30-second time window
+   (…:00–:30, :30–:00), not from a counter that starts when the page
+   opens. So it keeps changing while the member is outside the site,
+   and the moment they come back in they see the current code. */
+const QR_PERIOD=30000;
+let curWindow=-1;
+const fmtClock=t=>new Date(t).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
 function drawQR(){
   const c=$("qrCanvas");if(!c)return;const x=c.getContext("2d"),N=29,cell=c.width/N;
-  let h=2166136261;const token=me().id+":"+qrSeed;
+  curWindow=Math.floor(Date.now()/QR_PERIOD);
+  let h=2166136261;const token=me().id+":"+curWindow;
   for(const ch of token){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}
   const rnd=()=>{h=Math.imul(h^h>>>15,2246822519);h^=h>>>13;return((h>>>0)%1000)/1000};
   x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#0a0a0a";
@@ -354,10 +361,25 @@ function drawQR(){
   x.fillStyle="#e10600";const mid=(N/2-2)*cell;x.beginPath();x.roundRect(mid,mid,4*cell,4*cell,14);x.fill();
   x.fillStyle="#fff";x.font=`900 ${2.4*cell}px Cairo`;x.textAlign="center";x.textBaseline="middle";x.fillText("★",c.width/2,c.height/2+2);
 }
-setInterval(()=>{
-  qrLeft--;if(qrLeft<=0){qrLeft=30;qrSeed++;drawQR()}
-  const el=$("qrCount");if(el)el.textContent=qrLeft;
-},1000);
+function tickQR(){
+  const t=Date.now(),w=Math.floor(t/QR_PERIOD),remain=QR_PERIOD-(t%QR_PERIOD),secs=Math.ceil(remain/1000);
+  const clock=$("qrClock");if(clock)clock.textContent=fmtClock(t);
+  const from=$("qrFrom");if(from)from.textContent=fmtClock(w*QR_PERIOD);
+  const until=$("qrUntil");if(until)until.textContent=fmtClock((w+1)*QR_PERIOD);
+  const bar=$("qrBar");if(bar){bar.style.width=(remain/QR_PERIOD*100)+"%";bar.classList.toggle("urgent",secs<=5)}
+  const cnt=$("qrCount");if(cnt)cnt.textContent=secs;
+  const cntTop=$("qrCountTop");if(cntTop)cntTop.textContent=secs;
+  if(w!==curWindow){
+    drawQR();
+    const c=$("qrCanvas");
+    if(c&&!reduced){c.classList.remove("qr-flash");void c.offsetWidth;c.classList.add("qr-flash")}
+  }
+}
+setInterval(tickQR,200);
+tickQR();
+/* Coming back to the tab / unlocking the phone: jump straight to the current code. */
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickQR()});
+addEventListener("focus",tickQR);
 
 /* ================= member ================= */
 let memberDay=todayId();

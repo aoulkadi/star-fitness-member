@@ -322,7 +322,7 @@ function switchAuthTab(tab){
 function updateChosenPlan(){
   const el=$("chosenPlan");if(!el)return;
   el.classList.toggle("on",!!selectedPlan);
-  el.textContent=selectedPlan?("العرض اللي اخترتي: "+selectedPlan+". الخلاص كاش في الصالة عند صاحب الصالة، وهو اللي كيفتح ولا كيزيد الاشتراك بعد الخلاص. قاد الحساب بوحدو ما كيزيد حتى شهر."):"";
+  el.textContent=selectedPlan?("العرض اللي اخترتي: "+selectedPlan+". مرحباً بيك توجه للصالة للبلاصة فين كيخلصو وخلّص تمّا كاش، وصاحب الصالة غادي يفتح ليك الاشتراك مباشرة."):"";
 }
 function openAuth(tab){
   updateChosenPlan();
@@ -389,7 +389,7 @@ function proceedAfterAuth(welcome){
   applyMode(intendedMode,false);
   go(intendedView);
   if(pendingBooking){const id=pendingBooking;pendingBooking="";setTimeout(()=>{go("member");const c=S.classes.find(x=>x.id===id);if(c&&!c.booked.includes(me().name))bookClass(id)},80)}
-  if(selectedPlan)welcome=(welcome||"مرحباً بيك")+" — العرض المختار: "+selectedPlan+". الخلاص كاش في الصالة، وصاحب الصالة كيفتح الاشتراك بعد الخلاص.";
+  if(selectedPlan)welcome=(welcome||"مرحباً بيك")+" — العرض المختار: "+selectedPlan+". مرحباً بيك توجه للصالة تخلص تمّا كاش، وصاحب الصالة غادي يفتح ليك الاشتراك مباشرة.";
   vibrate([50,60,50,60,140]);beep(true);burst(innerWidth/2,innerHeight*.45);
   toast(welcome||("مرحباً بيك"+(authName()?" "+authName().split(" ")[0]:"")+" في Star Fitness ★"));
 }
@@ -781,7 +781,7 @@ function renderHome(){
     <div class="amt-row"><span class="amt num">${p.amount}</span><b>درهم</b><span style="color:var(--mut)">${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","ديال 3 شهور"))}</span></div>
     ${is3?`<p class="cash-note" style="margin:10px 0 0">يعني ${Math.round(p.amount/3)} درهم في الشهر. بلا هاد العرض: ${monthly} درهم × 3 شهور = ${monthly*3} درهم، فكتوفّر ${saving} درهم.</p>`:""}
     <ul>${p.feats.map(f=>`<li>${esc(f.startsWith("توفير")?("توفير "+saving+" درهم على 3 شهور ديال عرض "+monthly+" درهم"):f)}</li>`).join("")}</ul>
-    <div class="cash-box">الخلاص كاش في الصالة عند صاحب الصالة، وهو اللي كيفتح ولا كيزيد الاشتراك بعد الخلاص</div></div>`}).join("");
+    <div class="cash-box">باش تشترك، مرحباً بيك توجه للصالة للبلاصة فين كيخلصو وخلّص تمّا كاش</div></div>`}).join("");
   $("homeClasses").innerHTML=S.classes.map(c=>{
     const left=Math.max(0,c.cap-c.booked.length),mine=hasAccess()&&c.booked.includes(me().name);
     return `<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div>
@@ -907,7 +907,7 @@ function renderMember(){
   const st=$("subStatus");
   if(m.frozen){st.textContent="الاشتراك مجمد ";st.className="chip amber"}
   else if(d>0){st.textContent="الاشتراك خدام ✓";st.className="chip green"}
-  else{st.textContent="سالي الاشتراك — جدد باش تدخل";st.className="chip red"}
+  else{st.textContent="سالي الاشتراك — مرحباً بيك تجدد في الصالة";st.className="chip red"}
   $("daysRing").style.strokeDashoffset=327*(1-Math.min(1,Math.max(0,d)/30));
   $("daysRing").style.stroke=d<=5?"#ffb300":"#e10600";
   drawQR();
@@ -1028,7 +1028,7 @@ function scanDoor(forceExpired){if(!ownerOnly())return;
     box.innerHTML=`<div class="avatar" style="background:linear-gradient(140deg,#555,#222)">${initials(m.name)}</div>
       <div class="big" style="color:#ff8a83">${m.frozen&&!forceExpired?"الاشتراك مجمد ":"سالي الاشتراك ✕"}</div>
       <p style="margin:0;color:#f3d2d0">${esc(m.name)} · سالا في <span class="num">${fmtD(forceExpired?now()-2*DAY:m.expiry)}</span></p>
-      <p style="color:#ffb3ae;font-weight:800">خاص التجديد قبل الدخول — صاحب الصالة يقدر يجدد ليك في الحين.</p>
+      <p style="color:#ffb3ae;font-weight:800">الاشتراك سالي — تقدر تجدد ليه في الحين ملي يخلص كاش.</p>
       <button class="btn" onclick="confirmCashRenew('${m.id}',true)">تخلص كاش — جدد ليه ودخلو</button>`;
     vibrate([90,70,90,70,220]);beep(false);
   }

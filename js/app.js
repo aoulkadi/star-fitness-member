@@ -775,13 +775,13 @@ function renderHome(){
   document.querySelectorAll("[data-count]").forEach(el=>countUp(el,+el.dataset.count,""));
   const monthly=(S.prices.find(p=>p.hot)||S.prices[0]||{amount:250}).amount;
   $("priceCards").innerHTML=S.prices.map((p,i)=>{
-    const is3=p.per.includes("3"),saving=is3?monthly*3-p.amount:0;
+    const is3=p.per.includes("3"),saving=is3?monthly*3-p.amount:0,img=["assets/images/photo-12.jpg","assets/images/photo-13.jpg","assets/images/photo-14.jpg"][i%3];
     return `<div class="price reveal in ${p.hot?"hot":""}">${p.hot?'<span class="badge-hot">الأكثر اختياراً ★</span>':""}
     <h3 style="margin:0 0 10px">${esc(p.name)}</h3>
     <div class="amt-row"><span class="amt num">${p.amount}</span><b>درهم</b><span style="color:var(--mut)">${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","ديال 3 شهور"))}</span></div>
     ${is3?`<p class="cash-note" style="margin:10px 0 0">يعني ${Math.round(p.amount/3)} درهم في الشهر. بلا هاد العرض: ${monthly} درهم × 3 شهور = ${monthly*3} درهم، فكتوفّر ${saving} درهم.</p>`:""}
     <ul>${p.feats.map(f=>`<li>${esc(f.startsWith("توفير")?("توفير "+saving+" درهم على 3 شهور ديال عرض "+monthly+" درهم"):f)}</li>`).join("")}</ul>
-    <div class="cash-box">باش تشترك، مرحباً بيك توجه للصالة للبلاصة فين كيخلصو وخلّص تمّا كاش</div></div>`}).join("");
+    <img class="plan-img" src="${img}" alt="${esc(p.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='assets/images/photo-15.jpg'"></div>`}).join("");
   $("homeClasses").innerHTML=S.classes.map(c=>{
     const left=Math.max(0,c.cap-c.booked.length),mine=hasAccess()&&c.booked.includes(me().name);
     return `<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div>

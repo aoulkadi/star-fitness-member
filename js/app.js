@@ -23,6 +23,27 @@ const DAYS=[
 ];
 const dayOf=id=>DAYS.find(d=>d.id===id)||DAYS[0];
 const todayId=()=>DAYS[(new Date().getDay()+6)%7].id;
+/* Marking an exercise done: today always; yesterday only until 04:00
+   (grace for members who get home late); tomorrow and later never —
+   adding an exercise to a future day stays allowed, marking it does not. */
+const MARK_DEADLINE_HOUR=4;
+function markState(dayId,at){
+  const nowD=at||new Date();
+  const todayIdx=(nowD.getDay()+6)%7;
+  const idx=DAYS.findIndex(d=>d.id===dayId);
+  const diff=((idx-todayIdx)%7+7)%7; /* 0 today · 1 tomorrow · 6 yesterday */
+  if(diff===0)return{allowed:true,kind:"today"};
+  if(diff===6)return nowD.getHours()<MARK_DEADLINE_HOUR
+    ?{allowed:true,kind:"grace"}
+    :{allowed:false,kind:"past"};
+  return{allowed:false,kind:"future"};
+}
+function markLockMsg(dayId){
+  const ms=markState(dayId),ar=dayOf(dayId).ar;
+  if(ms.kind==="past")return "سالا وقت التعليم على تمارين "+ar+" مع 4:00 ديال الصباح — ما يمكنش تعلّم على نهار فات.";
+  if(ms.kind==="future")return "ما يمكنش تعلّم على تمارين "+ar+" من دابا — تقدر تزيد تمرين، والتعليم كيفتح ملي يوصل نهارها.";
+  return "";
+}
 const EX=(name,sets,reps,kg)=>({name,sets,reps,kg:kg||0,done:false});
 const emptyWeek=()=>Object.fromEntries(DAYS.map(d=>[d.id,[]]));
 const WEEK_TEMPLATES={
@@ -227,7 +248,7 @@ let sb=null;
 try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){sb=null}
 let currentUser=null;          /* signed-in Supabase user, or null */
 let intendedMode="member";     /* where to land after login */
-let demoMode=false;            /* sales demo: in-memory sample data, no real account */
+let demoMode=false;            /* demo entry removed: real account only, never set true */
 let realS=null;                /* real dataset parked while demo runs on seed() */
 function restoreRealData(){if(realS){S=realS;realS=null}}
 let selectedPlan="";           /* plan picked on pricing: interest only, never activates */
@@ -243,9 +264,12 @@ const isOwnerAccount=()=>{
   const md=currentUser.app_metadata||{};
   return md.role==="owner"||(Array.isArray(md.roles)&&md.roles.includes("owner"));
 };
-const canOwner=()=>isOwnerAccount()||(demoMode&&mode==="owner");
-const hasAccess=()=>!!currentUser||demoMode;
+const canOwner=()=>isOwnerAccount();
+const hasAccess=()=>!!currentUser;
 const OWNER_DENIED="هاد الحساب ماشي حساب صاحب الصالة. لوحة التحكم كتفتح غير لحساب صاحب الصالة المصرّح بيه.";
+/* Every owner-only action re-checks this itself, so no member-side
+   button, view or stray call can renew/freeze/edit a subscription. */
+function ownerOnly(){if(canOwner())return true;toast(OWNER_DENIED);vibrate([70,50,70]);return false}
 let resendTimer=null,resendLeft=0;
 const authName=()=>currentUser?((currentUser.user_metadata||{}).full_name||""):"";
 const validEmail=e=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
@@ -270,6 +294,9 @@ function authErrorText(err){
   if(m.includes("failed to fetch")||m.includes("network"))return "مشكل في الاتصال. تأكد من الإنترنت وعاود.";
   return "وقع مشكل: "+((err&&err.message)||"عاود المحاولة");
 }
+const authRedirect=()=>intendedMode==="owner"
+  ?"https://aoulkadi.github.io/star-fitness/?mode=owner"
+  :"https://aoulkadi.github.io/star-fitness-member/?mode=member";
 function needSb(){
   if(sb)return true;
   authMsg("تعذر الاتصال بخدمة تسجيل الدخول. تأكد من الإنترنت وعاود تحميل الصفحة.");
@@ -296,8 +323,6 @@ function updateChosenPlan(){
   const el=$("chosenPlan");if(!el)return;
   el.classList.toggle("on",!!selectedPlan);
   el.textContent=selectedPlan?("العرض اللي اخترتي: "+selectedPlan+". الخلاص كاش في الصالة عند صاحب الصالة، وهو اللي كيفتح ولا كيزيد الاشتراك بعد الخلاص. قاد الحساب بوحدو ما كيزيد حتى شهر."):"";
-  const d=$("demoAuthBtn");
-  if(d)d.textContent=intendedMode==="owner"?"تجربة صاحب الصالة بلا حساب":"تجربة العضو بلا حساب";
 }
 function openAuth(tab){
   updateChosenPlan();
@@ -346,7 +371,7 @@ async function resendAuthCode(){
   let r;
   if(authCtx.type==="signup")r=await sb.auth.resend({type:"signup",email});
   else if(authCtx.type==="email")r=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
-  else r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  else r=await sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirect()});
   if(r.error){authMsg(authErrorText(r.error));return}
   authMsg("تصيفط كود جديد من 6 أرقام ل "+email+" — شوف Gmail ديالك ✉","ok");
   startResendCooldown();vibrate([30,40,60]);
@@ -412,7 +437,7 @@ async function handleSignup(e){
   authMsg("");authBusy("suBtn",true);
   const {data,error}=await sb.auth.signUp({email,password:pass,
     options:{data:{full_name:name,phone:phone||null},
-             emailRedirectTo:location.origin+location.pathname}});
+             emailRedirectTo:authRedirect()}});
   authBusy("suBtn",false);
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
   if(data.session&&data.user){currentUser=data.user;proceedAfterAuth("تقاد الحساب ديالك — مرحباً بيك "+name.split(" ")[0]+" ★");return}
@@ -438,10 +463,24 @@ async function handleForgot(e){
   const email=$("fpEmail").value.trim().toLowerCase();
   if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com");return}
   authMsg("");authBusy("fpBtn",true);
-  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:authRedirect()});
   authBusy("fpBtn",false);
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
   showCodeStep("recovery",email,"تصيفط ليك كود من 6 أرقام في Gmail ديالك. دخلو هنا وقاد كلمة سر جديدة ديالك.");
+}
+async function pasteAuthCode(){
+  let txt="";
+  try{txt=await navigator.clipboard.readText()}catch(e){txt=""}
+  const digits=String(txt||"").replace(/\D/g,"").slice(0,6);
+  if(digits.length<6){
+    authMsg("ما لقينا حتى كود منسوخ. انسخ الكود من 6 أرقام من الإيميل، ولا لصقو بضغطة مطولة في أول خانة، ولا دخلو بيدك.","info");
+    const f=document.querySelector("#codeBoxes input");if(f)f.focus();
+    return;
+  }
+  const boxes=[...document.querySelectorAll("#codeBoxes input")];
+  digits.split("").forEach((d,j)=>{if(boxes[j])boxes[j].value=d});
+  authMsg("");
+  verifyAuthCode();
 }
 async function verifyAuthCode(){
   if(!needSb())return;
@@ -467,9 +506,7 @@ async function verifyAuthCode(){
 }
 function updateAuthUI(){
   const b=$("authBtn");
-  if(!currentUser&&demoMode){
-    b.textContent="وضع التجربة";b.classList.remove("signed");b.title="بيانات عرض محلية";
-  }else if(currentUser){
+  if(currentUser){
     const n=authName();
     b.textContent=" "+(n?n.split(" ")[0]:currentUser.email.split("@")[0]);
     b.classList.add("signed");b.title=currentUser.email;
@@ -479,12 +516,6 @@ function updateAuthUI(){
   if(typeof renderNav==="function"&&typeof mode!=="undefined")renderNav();
 }
 function authButtonClick(){
-  if(!currentUser&&demoMode){
-    openModal(`<h3>وضع التجربة</h3><p style="color:var(--mut)">نتا في عرض تجريبي ببيانات محلية. حتى اشتراك حقيقي ما تفتح وحتى شهر ما تزاد. سجل الدخول بالإيميل وكود من 6 أرقام في Gmail ديالك باش تدخل بحسابك الحقيقي.</p>
-      <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal();intendedMode=mode;intendedView=mode==='owner'?'owner':'member';openAuth('login')">تسجيل الدخول الحقيقي</button>
-      <button class="btn ghost" style="width:100%;margin-top:10px" onclick="exitDemo()">خروج من التجربة</button>`);
-    return;
-  }
   if(!currentUser){intendedMode=mode;intendedView=mode==="owner"?"owner":"member";openAuth("login");return}
   const n=authName();
   openModal(`<h3>${n?esc(n):"الحساب ديالي"} ★</h3>
@@ -623,17 +654,22 @@ function renderNav(){
   mb.style.display=lockedMode?"none":"";
   mb.textContent=innerWidth<640?(mode==="owner"?"نسخة العضو":"صاحب الصالة ★"):(mode==="owner"?"بدل لنسخة العضو":"بدل لنسخة صاحب الصالة ★");
   const badge=$("modeBadge");
-  if(badge)badge.textContent=(demoMode?"تجربة · ":"")+(mode==="owner"?"نسخة صاحب الصالة ★":"نسخة العضو");
+  if(badge)badge.textContent=mode==="owner"?"نسخة صاحب الصالة ★":"نسخة العضو";
   const im=$("introMode");
   if(im)im.textContent=lockedMode==="owner"?"نسخة صاحب الصالة ★ — الأعضاء والخلاص والتحكم"
     :lockedMode==="member"?"نسخة العضو — كود QR والبرنامج والحجز"
     :"جوج نسخ: العضو وصاحب الصالة — اختار ديالك";
+  const ih=$("introHint");
+  if(ih)ih.textContent=lockedMode==="owner"
+    ?"هادي نسخة صاحب الصالة: الدخول بالإيميل وكلمة السر، ومن بعد كود من 6 أرقام في Gmail ديالك. اللوحة كتفتح غير لحساب صاحب الصالة المصرّح بيه."
+    :lockedMode==="member"
+    ?"هادي نسخة العضو: الدخول بالإيميل وكلمة السر، وكيوصلك كود من 6 أرقام في Gmail ديالك، انسخو ولصقو في الموقع باش يفتح ليك كود QR والبرنامج والحجز."
+    :"اختار النسخة ديالك: العضو عندو كود QR والبرنامج والحجز، وصاحب الصالة عندو الأعضاء والخلاص والتحكم. الدخول بالإيميل وكلمة السر، وكيوصلك كود من 6 أرقام في Gmail ديالك.";
   if(lockedMode){
     const other=lockedMode==="owner"?"enterMember":"enterOwner";
     const el=$(other);if(el)el.remove();
-    const otherDemo=lockedMode==="owner"?"demoMember":"demoOwner";
-    const de=$(otherDemo);if(de)de.remove();
     const keep=$(lockedMode==="owner"?"enterOwner":"enterMember");
+    if(keep)keep.style.gridColumn="1/-1";
     if(keep)keep.innerHTML=lockedMode==="owner"
       ?"تسجيل الدخول كصاحب الصالة<small>الأعضاء · الخلاص كاش · التحكم الكامل</small>"
       :"تسجيل الدخول كعضو ★<small>كود QR · البرنامج · حجز البوكس</small>";
@@ -649,7 +685,6 @@ function applyMode(m,announce){
 function enterSite(m){
   intendedMode=m;intendedView=m==="owner"?"owner":"member";
   endIntro();
-  if(demoMode){applyMode(m,false);go(intendedView);return}
   if(!currentUser){openAuth("login");return} /* email + password, then 6-digit Gmail code */
   if(m==="owner"&&!isOwnerAccount()){
     toast(OWNER_DENIED);applyMode("member",false);go("member");return;
@@ -657,22 +692,18 @@ function enterSite(m){
   applyMode(m,false);go(intendedView);
 }
 function enterDemo(m){
-  if(!demoMode){realS=S;S=seed()} /* demo runs on fresh sample data in memory only */
-  demoMode=true;intendedMode=m;intendedView=m==="owner"?"owner":"member";
-  endIntro();closeAuth();updateAuthUI();
-  applyMode(m,false);go(intendedView);
-  vibrate([40,50,90]);
-  toast(m==="owner"?"تجربة صاحب الصالة: اللوحة كاملة ببيانات عرض محلية ★":"تجربة العضو: هادا كود QR والبرنامج والحجز ★");
-  if(pendingBooking){const id=pendingBooking;pendingBooking="";setTimeout(()=>{go("member");const c=S.classes.find(x=>x.id===id);if(c&&!c.booked.includes(me().name))bookClass(id)},80)}
-  if(selectedPlan)setTimeout(()=>toast("العرض المختار: "+selectedPlan+" — الخلاص كاش في الصالة، وصاحب الصالة كيفتح الاشتراك بعد الخلاص"),3400);
+  /* Demo entry removed on purpose: nobody reaches the member QR or the
+     owner panel without a real account + Gmail code. */
+  intendedMode=m;intendedView=m==="owner"?"owner":"member";
+  endIntro();openAuth("login");
+  authMsg("الدخول غير بالحساب الحقيقي: الإيميل وكلمة السر، ومن بعد انسخ كود 6 أرقام من Gmail ديالك ولصقو هنا.","info");
 }
 function exitDemo(){
   demoMode=false;restoreRealData();closeModal();updateAuthUI();applyMode(lockedMode||"member",false);go("home");renderHome();
-  toast("خرجتي من وضع التجربة");
+  toast("تسجلتي الخروج");
 }
 $("modeBtn").addEventListener("click",()=>{
   const target=mode==="owner"?"member":"owner";
-  if(demoMode){applyMode(target,true);go(target==="owner"?"owner":"member");return}
   if(!currentUser){intendedMode=target;intendedView=target==="owner"?"owner":"member";openAuth("login");return}
   if(target==="owner"&&!isOwnerAccount()){toast(OWNER_DENIED);vibrate([70,50,70]);return}
   applyMode(target,true);
@@ -713,7 +744,7 @@ function bookFromHome(id){
   if(hasAccess()){go("member");if(!c.booked.includes(me().name))setTimeout(()=>bookClass(id),60);return}
   pendingBooking=id;intendedMode="member";intendedView="member";
   openAuth("login");
-  authMsg("سجل الدخول ولا دخل تجريبياً، وغادي تتحجز ليك بلاصتك في "+c.name+" ("+nextClassText(c)+").","info");
+  authMsg("سجل الدخول بحسابك، وغادي تتحجز ليك بلاصتك في "+c.name+" ("+nextClassText(c)+").","info");
 }
 /* ================= home ================= */
 $("mq").innerHTML=["STAR FITNESS ★","IRON","BOXING","NO CARD — JUST QR","DISCIPLINE","حديد · بوكس · انضباط"].map(t=>`<span>${t}</span>`).join("");
@@ -820,9 +851,10 @@ let weightEx="Bench Press";
 function weekStripHTML(m,selected,handler){
   return DAYS.map(d=>{
     const n=dayEx(m,d.id).length;
+    const locked=handler==="setMemberDay"&&!markState(d.id).allowed;
     return `<button type="button" role="tab" aria-selected="${selected===d.id}"
-      class="day-btn ${selected===d.id?"on":""} ${d.id===todayId()?"today":""} ${n?"":"rest"}"
-      onclick="${handler}('${d.id}')" aria-label="${d.en} ${d.ar}">
+      class="day-btn ${selected===d.id?"on":""} ${d.id===todayId()?"today":""} ${n?"":"rest"} ${locked?"locked":""}"
+      onclick="${handler}('${d.id}')" aria-label="${d.en} ${d.ar}${locked?" — التعليم على التمارين مقفل":""}"${locked?` title="${markLockMsg(d.id)}"`:""}>
       <span class="en">${d.short}</span><span class="ar">${d.ar}</span>
       <span class="cnt">${n?n+" تمارين":"راحة"}</span></button>`;
   }).join("");
@@ -833,15 +865,20 @@ function renderMyProgram(){
   $("readyBtns").innerHTML=TEMPLATE_KEYS.map((k,i)=>`<button class="mini-btn" onclick="applyMyTemplate(${i})">برنامج ${esc(k)}</button>`).join("");
   $("memberWeek").innerHTML=weekStripHTML(m,memberDay,"setMemberDay");
   const done=list.filter(e=>e.done).length;
+  const ms=markState(memberDay);
   $("myProgram").innerHTML=`
     <div class="day-head"><b><bdi>${d.en}</bdi> — ${d.ar}</b>
       ${memberDay===todayId()?'<span class="chip red">اليوم</span>':""}
+      ${ms.kind==="grace"?'<span class="chip green">البارح — التعليم مفتوح حتى <span class="num">4:00</span> ديال الصباح</span>':""}
+      ${!ms.allowed?'<span class="chip amber">التعليم مقفل</span>':""}
       ${list.length?`<span class="chip ${done===list.length?"green":""}">ساليتي <span class="num">${done}/${list.length}</span></span>`:'<span class="chip">نهار راحة</span>'}
     </div>
+    ${!ms.allowed?`<p class="day-lock-note" role="status"><span aria-hidden="true">🔒</span><span>${markLockMsg(memberDay)}</span></p>`
+      :ms.kind==="grace"?`<p class="day-lock-note grace" role="status"><span aria-hidden="true">⏰</span><span>هادو تمارين البارح — تقدر تعلّم عليهم حتى <span class="num">4:00</span> ديال الصباح، ومن بعد كيتقفل التعليم.</span></p>`:""}
     ${list.length?list.map((e,i)=>{
       const last=lastWeight(m,e.name);
-      return `<div class="ex-item ${e.done?"done":""}">
-        <button class="tick" onclick="toggleEx(${i})" aria-label="ساليت ${esc(e.name)}">✓</button>
+      return `<div class="ex-item ${e.done?"done":""} ${ms.allowed?"":"locked"}">
+        <button class="tick" onclick="toggleEx(${i})" ${ms.allowed?"":"disabled"} aria-label="${ms.allowed?"ساليت "+esc(e.name):"التعليم مقفل — "+markLockMsg(memberDay)}" title="${ms.allowed?"علّم بلي ساليتي هاد التمرين":markLockMsg(memberDay)}">✓</button>
         <div class="grow"><b><bdi>${esc(e.name)}</bdi></b>
           <span class="ex-meta">
             <span class="chip"><span class="num">${e.sets}</span> مجموعات</span>
@@ -851,10 +888,10 @@ function renderMyProgram(){
           </span></div>
         <button class="del" onclick="delEx(${i})" aria-label="حذف ${esc(e.name)}">✕</button>
         <div class="ex-weight">
-          <input id="qw-${i}" type="number" min="1" max="500" step="0.5" inputmode="decimal"
-            placeholder="الوزن اللي هزيتي اليوم بالكيلو" aria-label="وزن ${esc(e.name)} بالكيلو"
+          <input id="qw-${i}" type="number" min="1" max="500" step="0.5" inputmode="decimal" ${ms.allowed?"":"disabled"}
+            placeholder="${ms.allowed?"الوزن اللي هزيتي اليوم بالكيلو":"تسجيل الوزن مقفل لهاد النهار"}" aria-label="وزن ${esc(e.name)} بالكيلو"
             onkeydown="if(event.key==='Enter'){event.preventDefault();quickLogWeight(${i})}">
-          <button type="button" class="btn sm ghost" onclick="quickLogWeight(${i})">سجل الوزن</button>
+          <button type="button" class="btn sm ghost" onclick="quickLogWeight(${i})" ${ms.allowed?"":"disabled"}>سجل الوزن</button>
         </div>
       </div>`}).join("")
     :`<div class="rest-box"><b>نهار راحة </b>العضلة كتكبر في الراحة. إلا بغيتي تترينا، زيد تمرين من تحت.</div>`}`;
@@ -864,7 +901,7 @@ function renderMember(){
   $("memberName").textContent=(authName()||m.name).split(" ")[0];
   $("memberAccount").innerHTML=currentUser
     ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>`
-    :demoMode?'<span class="chip amber">وضع التجربة — بيانات عرض محلية، حتى اشتراك حقيقي ما مفتوح</span>':"";
+    :"";
   $("daysLeft").textContent=Math.max(0,d);
   $("expiryDate").textContent=fmtD(m.expiry);
   const st=$("subStatus");
@@ -920,6 +957,7 @@ function renderWeights(){
 }
 function delWeight(idx){me().weights.splice(idx,1);save();renderMember();vibrate(20);toast("تحذف تسجيل الوزن")}
 function quickLogWeight(i){
+  if(!markState(memberDay).allowed){toast(markLockMsg(memberDay));vibrate(25);renderMyProgram();return}
   const e=dayEx(me(),memberDay)[i],input=$("qw-"+i),kg=parseFloat(input.value);
   if(!e||!(kg>0)){toast("دخل الوزن بالكيلو أولاً");input.focus();return}
   logWeight(me(),e.name,kg);e.done=true;weightEx=e.name;
@@ -933,9 +971,18 @@ function applyMyTemplate(i){
 }
 function toggleEx(i){
   const list=dayEx(me(),memberDay),e=list[i];if(!e)return;
+  if(!markState(memberDay).allowed){toast(markLockMsg(memberDay));vibrate(25);renderMyProgram();return}
   e.done=!e.done;save();renderMyProgram();vibrate(e.done?[30,40,60]:15);
   if(list.length&&list.every(x=>x.done)){burst(innerWidth/2,innerHeight/2);toast("ساليتي تمارين "+dayOf(memberDay).ar+" كاملين — برافو! ★")}
 }
+/* Crossing midnight or the 04:00 deadline with the page open locks/unlocks
+   marking right away, without wiping anything the member is typing. */
+let markSig="";
+setInterval(()=>{
+  const n=new Date(),sig=n.toDateString()+"|"+(n.getHours()<MARK_DEADLINE_HOUR?"grace":"day");
+  if(markSig&&sig!==markSig&&$("myProgram"))renderMyProgram();
+  markSig=sig;
+},20000);
 function delEx(i){dayEx(me(),memberDay).splice(i,1);save();renderMember();toast("تحذف التمرين من "+dayOf(memberDay).ar)}
 $("addExForm").addEventListener("submit",e=>{e.preventDefault();
   dayEx(me(),memberDay).push(EX($("exName").value.trim(),+$("exSets").value,+$("exReps").value));
@@ -951,18 +998,11 @@ function bookClass(id){
   else{c.booked.push(m.name);toast("تحجزات بلاصتك في "+c.name+" B");vibrate([40,50,40,50,90]);burst(innerWidth/2,innerHeight*.6)}
   save();renderMember();
 }
-function requestRenewal(){
-  const m=me();
-  openModal(`<h3>التجديد كيكون كاش في الصالة</h3>
-    <p style="color:var(--mut);line-height:1.95">الاشتراك ديالك ${daysLeft(m)>0?"باقي ليه "+daysLeft(m)+" نهار":"سالا"} وكيسالي في <span class="num">${fmtD(m.expiry)}</span>.</p>
-    <p style="color:var(--mut);line-height:1.95">ما كاين لا خلاص بالبانكا لا تفعيل من الموقع: خلّص <b style="color:#ffcf5e">كاش عند صاحب الصالة</b>، وهو اللي غادي يزيد ليك الشهور من لوحة التحكم ديالو، وغادي يتجدد كود QR ديالك مباشرة.</p>
-    <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">فهمت — غادي نخلص كاش في الصالة</button>`);
-  vibrate(20);
-}
-const renewMe=requestRenewal;
+/* No member-side renewal: expiry/frozen/plan change only in the owner
+   panel, after the owner confirms cash payment in the gym. */
 
 /* ================= door ================= */
-function renderDoor(){
+function renderDoor(){if(!ownerOnly())return;
   $("doorMember").innerHTML=S.members.map((m,i)=>`<option value="${i}">${esc(m.name)} — ${m.frozen?"مجمد":daysLeft(m)>0?"باقي "+daysLeft(m)+" نهار":"سالا"}</option>`).join("");
   renderCheckins();
 }
@@ -972,7 +1012,7 @@ function renderCheckins(){
     <div class="grow"><b>${esc(c.name)}</b><span>دخل مع <span class="num">${fmtT(c.time)}</span></span></div>
     <span class="chip green">دخل ✓</span></div>`).join(""):'<p style="color:var(--mut)">حتى واحد ما دخل اليوم بعد.</p>';
 }
-function scanDoor(forceExpired){
+function scanDoor(forceExpired){if(!ownerOnly())return;
   const m=S.members[+$("doorMember").value]||me();
   const ok=!forceExpired&&!m.frozen&&daysLeft(m)>0;
   const box=$("doorResult");
@@ -994,7 +1034,7 @@ function scanDoor(forceExpired){
   }
   renderCheckins();
 }
-function confirmCashRenew(id,scanAfter){
+function confirmCashRenew(id,scanAfter){if(!ownerOnly())return;
   const m=S.members.find(x=>x.id===id);if(!m)return;
   const amount=m.plan.includes("3 شهور")?600:250;
   openModal(`<h3>تأكيد الخلاص كاش</h3>
@@ -1004,12 +1044,12 @@ function confirmCashRenew(id,scanAfter){
       <button class="btn ghost" style="flex:1" onclick="closeModal()">لا، ما تخلصش بعد</button>
     </div>`);
 }
-function doCashRenew(id,scanAfter){
+function doCashRenew(id,scanAfter){if(!ownerOnly())return;
   closeModal();renewMember(id);
   if(scanAfter)scanDoor(false);
   else if(document.querySelector("#view-owner.on"))renderOwner();
 }
-function renewMember(id){
+function renewMember(id){if(!ownerOnly())return;
   const m=S.members.find(x=>x.id===id);if(!m)return;
   m.expiry=Math.max(now(),m.expiry)+30*DAY;m.frozen=false;
   S.payments.unshift({id:"p"+now(),member:m.name,amount:m.plan.includes("3 شهور")?600:250,date:now(),method:"كاش"});
@@ -1031,7 +1071,7 @@ function memberRow(m,actions){
     <div class="grow"><b>${esc(m.name)}</b><span>${esc(m.plan)} · كيسالي <span class="num">${fmtD(m.expiry)}</span><br><span class="num" dir="ltr">${esc(m.phone)}</span></span></div>
     ${chip}${actions||""}</div>`;
 }
-function renderOwner(){
+function renderOwner(){if(!ownerOnly())return;
   const active=S.members.filter(m=>daysLeft(m)>0&&!m.frozen).length;
   const expiring=S.members.filter(m=>!m.frozen&&daysLeft(m)<=7);
   const monthRev=S.payments.filter(p=>now()-p.date<30*DAY).reduce((a,p)=>a+p.amount,0);
@@ -1088,10 +1128,10 @@ function renderOwner(){
         <div class="field"><label>العنوان</label><input id="tipTitle" placeholder="مثال: الترطيب"></div>
         <div class="field"><label>النصيحة</label><textarea id="tipBody" rows="3" placeholder="اشرب الماء قبل وبعد التمرين…"></textarea></div>
         <button class="btn sm" onclick="addTip()">نشر النصيحة</button>
-        <div style="margin-top:16px">${S.tips.map((t,i)=>`<div class="tip"><b>${esc(t.title)}</b> — ${esc(t.body)} <button class="del" style="float:left" onclick="S.tips.splice(${i},1);save();renderOwner();toast('تحذفات النصيحة')">✕</button></div>`).join("")}</div></div>
+        <div style="margin-top:16px">${S.tips.map((t,i)=>`<div class="tip"><b>${esc(t.title)}</b> — ${esc(t.body)} <button class="del" style="float:left" onclick="deleteTip(${i})">✕</button></div>`).join("")}</div></div>
       <div class="panel"><h3>حصص البوكس</h3><p class="hint">زيد حصة جديدة ولا حذف وحدة — الحجز كيتبدل عند الأعضاء.</p>
         ${S.classes.map((c,i)=>`<div class="row-item"><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)} · <span class="num">${c.time}</span> · سعة <span class="num">${c.cap}</span></span></div>
-          <button class="mini-btn danger" onclick="S.classes.splice(${i},1);save();renderOwner();toast('تحذفات الحصة')">حذف</button></div>`).join("")}
+          <button class="mini-btn danger" onclick="deleteClass(${i})">حذف</button></div>`).join("")}
         <form id="classForm" style="display:grid;gap:8px;margin-top:12px">
           <input id="clName" placeholder="اسم الحصة… مثال: Boxing — صباحي" required>
           <div class="class-form-row">
@@ -1105,10 +1145,10 @@ function renderOwner(){
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
           <button class="mini-btn" onclick="exportCSV('members')">نسخة الأعضاء CSV</button>
           <button class="mini-btn" onclick="exportCSV('payments')">نسخة الخلاص CSV</button>
-          <button class="mini-btn danger" onclick="resetDemo()">إعادة تعيين التجربة</button>
+          <button class="mini-btn danger" onclick="resetDemo()">إعادة تعيين البيانات</button>
         </div></div>
     </div>`;
-    $("classForm").addEventListener("submit",e=>{e.preventDefault();
+    $("classForm").addEventListener("submit",e=>{e.preventDefault();if(!ownerOnly())return;
       S.classes.push({id:"c"+now(),name:$("clName").value.trim(),day:$("clDay").value.trim(),time:$("clTime").value,cap:+$("clCap").value,booked:[]});
       save();renderOwner();vibrate([30,40,60]);toast("تزادت الحصة — بانت عند الأعضاء ✓")});
   }
@@ -1116,11 +1156,11 @@ function renderOwner(){
 /* ---- coach: edit ONE member's weekly program ---- */
 let ownerProgId=null,ownerDay="mon";
 const ownerProgMember=()=>S.members.find(m=>m.id===ownerProgId)||S.members[0];
-function openMemberProgram(id){ownerProgId=id;ownerDay=todayId();ownerTab="programs";renderOwner();vibrate(15);
+function openMemberProgram(id){if(!ownerOnly())return;ownerProgId=id;ownerDay=todayId();ownerTab="programs";renderOwner();vibrate(15);
   setTimeout(()=>{const el=$("progEditor");if(el)el.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"})},60)}
-function selectProgMember(id){ownerProgId=id;renderOwner();vibrate(10)}
-function setOwnerDay(day){ownerDay=day;renderOwner();vibrate(10)}
-function renderOwnerPrograms(B){
+function selectProgMember(id){if(!ownerOnly())return;ownerProgId=id;renderOwner();vibrate(10)}
+function setOwnerDay(day){if(!ownerOnly())return;ownerDay=day;renderOwner();vibrate(10)}
+function renderOwnerPrograms(B){if(!ownerOnly())return;
   if(!S.members.length){B.innerHTML='<div class="panel"><h3>برامج الأعضاء</h3><p class="hint">ما كاين حتى عضو بعد.</p></div>';return}
   const m=ownerProgMember();ownerProgId=m.id;
   const d=dayOf(ownerDay),list=dayEx(m,ownerDay);
@@ -1193,12 +1233,12 @@ function renderOwnerPrograms(B){
     :'<p style="color:var(--mut)">هاد العضو ما سجل حتى وزن بعد.</p>'}
   </div>`;
 }
-function ownerApplyTemplate(i){
+function ownerApplyTemplate(i){if(!ownerOnly())return;
   const m=ownerProgMember(),k=TEMPLATE_KEYS[i];
   m.program=WEEK_TEMPLATES[k]();save();renderOwner();vibrate([30,40,60]);
   toast("تطبق برنامج "+k+" على "+m.name+" بوحدو ✓");
 }
-function ownerSaveEx(i){
+function ownerSaveEx(i){if(!ownerOnly())return;
   const m=ownerProgMember(),e=dayEx(m,ownerDay)[i];if(!e)return;
   const name=$("oe-name-"+i).value.trim();if(!name){toast("اسم التمرين ما يقدرش يكون خاوي");return}
   e.name=name;
@@ -1208,17 +1248,17 @@ function ownerSaveEx(i){
   save();renderOwner();vibrate([30,40,60]);
   toast("تبدل "+e.name+" عند "+m.name+" — غادي يبان ليه في البرنامج ديالو ✓");
 }
-function ownerDelEx(i){
+function ownerDelEx(i){if(!ownerOnly())return;
   const m=ownerProgMember(),e=dayEx(m,ownerDay)[i];
   dayEx(m,ownerDay).splice(i,1);save();renderOwner();vibrate(25);
   toast("تحذف "+(e?e.name:"التمرين")+" من برنامج "+m.name);
 }
-function ownerClearDay(){
+function ownerClearDay(){if(!ownerOnly())return;
   const m=ownerProgMember();m.program[ownerDay]=[];save();renderOwner();vibrate(25);
   toast(dayOf(ownerDay).ar+" ولا نهار راحة عند "+m.name);
 }
 function ownerAddEx(ev){
-  ev.preventDefault();
+  ev.preventDefault();if(!ownerOnly())return false;
   const m=ownerProgMember();
   const name=$("oeNewName").value.trim();if(!name)return false;
   dayEx(m,ownerDay).push(EX(name,+$("oeNewSets").value,+$("oeNewReps").value,parseFloat($("oeNewKg").value)||0));
@@ -1235,21 +1275,21 @@ function memberActions(m){
     <button class="mini-btn" onclick="memberForm('${m.id}')">تعديل</button>
     <button class="mini-btn danger" onclick="delMember('${m.id}')">حذف</button></div>`;
 }
-function filterMembers(q){
+function filterMembers(q){if(!ownerOnly())return;
   q=q.trim();
   $("memberList").innerHTML=S.members.filter(m=>!q||m.name.includes(q)||m.phone.includes(q))
     .map(m=>memberRow(m,memberActions(m))).join("")||'<p style="color:var(--mut)">ما لقينا حتى عضو بهاد البحث.</p>';
 }
-function toggleFreeze(id){const m=S.members.find(x=>x.id===id);m.frozen=!m.frozen;save();renderOwner();vibrate(25);
+function toggleFreeze(id){if(!ownerOnly())return;const m=S.members.find(x=>x.id===id);m.frozen=!m.frozen;save();renderOwner();vibrate(25);
   toast(m.frozen?"تجمد اشتراك "+m.name+" ":"تفك تجميد "+m.name+" ✓")}
-function delMember(id){
+function delMember(id){if(!ownerOnly())return;
   const m=S.members.find(x=>x.id===id);
   openModal(`<h3>حذف ${esc(m.name)}؟</h3><p style="color:var(--mut)">غادي يتحذف العضو وكود QR ديالو نهائياً. هاد العملية ما كترجعش.</p>
     <div style="display:flex;gap:10px;margin-top:20px"><button class="btn" style="flex:1" onclick="confirmDel('${id}')">آه، حذف</button>
     <button class="btn ghost" style="flex:1" onclick="closeModal()">لا، خليه</button></div>`);
 }
-function confirmDel(id){S.members=S.members.filter(x=>x.id!==id);if(S.me>=S.members.length)S.me=0;save();closeModal();renderOwner();vibrate([60,50,60]);toast("تحذف العضو")}
-function memberForm(id){
+function confirmDel(id){if(!ownerOnly())return;S.members=S.members.filter(x=>x.id!==id);if(S.me>=S.members.length)S.me=0;save();closeModal();renderOwner();vibrate([60,50,60]);toast("تحذف العضو")}
+function memberForm(id){if(!ownerOnly())return;
   const m=id?S.members.find(x=>x.id===id):null;
   openModal(`<h3>${m?"تعديل "+esc(m.name):"عضو جديد ★"}</h3>
     <form id="mForm">
@@ -1260,7 +1300,7 @@ function memberForm(id){
       <p style="color:var(--mut);font-size:14px;margin:2px 0 16px"> الخصوصية: ما كنطلبوش وما كنخزنوش تصويرة العضو. التسجيل غير بالاسم والنمرة، والدخول بكود QR في تلفونك.</p>
       <button class="btn" style="width:100%" type="submit">${m?"حفظ التعديل":"سجل العضو وصيفط ليه الرابط"}</button>
     </form>`);
-  $("mForm").addEventListener("submit",e=>{e.preventDefault();
+  $("mForm").addEventListener("submit",e=>{e.preventDefault();if(!ownerOnly())return;
     if(m){m.name=$("fName").value.trim();m.phone=$("fPhone").value.trim();m.plan=$("fPlan").value;save();closeModal();renderOwner();toast("تعدل العضو ✓")}
     else{
       const nm={id:Math.random().toString(36).slice(2,9),name:$("fName").value.trim(),phone:$("fPhone").value.trim(),
@@ -1277,17 +1317,19 @@ function memberForm(id){
         <button class="btn ghost" style="width:100%;margin-top:10px" onclick="closeModal()">ساليت</button>`);
     }});
 }
-function savePrices(){
+function deleteTip(i){if(!ownerOnly())return;S.tips.splice(i,1);save();renderOwner();toast("تحذفات النصيحة")}
+function deleteClass(i){if(!ownerOnly())return;S.classes.splice(i,1);save();renderOwner();toast("تحذفات الحصة")}
+function confirmResetDemo(){if(!ownerOnly())return;S=seed();save();closeModal();renderOwner();renderHome();toast("رجعات البيانات من الأول ★")}
+function savePrices(){if(!ownerOnly())return;
   S.prices.forEach((p,i)=>p.amount=Math.max(0,+$("price"+i).value||p.amount));
   save();renderHome();vibrate([30,40,60]);toast("تحفظات الأثمنة — بانت في الواجهة ✓");
 }
-function addTip(){
+function addTip(){if(!ownerOnly())return;
   const t=$("tipTitle").value.trim(),b=$("tipBody").value.trim();
   if(!t||!b){toast("عمر العنوان والنصيحة بجوج");return}
   S.tips.unshift({title:t,body:b});save();renderOwner();vibrate([30,40,60]);toast("تنشرات النصيحة عند الأعضاء ✓");
 }
-function exportCSV(kind){
-  if(demoMode){toast("التصدير ما خدامش في وضع التجربة — سجل الدخول كصاحب الصالة");vibrate([60,40,60]);return}
+function exportCSV(kind){if(!ownerOnly())return;
   let rows;
   if(kind==="members")rows=[["الاسم","الهاتف","العرض","تاريخ الانتهاء","الأيام الباقية","الحالة"],
     ...S.members.map(m=>[m.name,m.phone,m.plan,fmtD(m.expiry),daysLeft(m),m.frozen?"مجمد":daysLeft(m)>0?"نشيط":"سالا"])];
@@ -1298,9 +1340,9 @@ function exportCSV(kind){
   a.download="star-fitness-"+kind+".csv";a.click();URL.revokeObjectURL(a.href);
   vibrate(25);toast("تنزلات النسخة الاحتياطية CSV");
 }
-function resetDemo(){
-  openModal(`<h3>إعادة تعيين التجربة؟</h3><p style="color:var(--mut)">غادي ترجع البيانات التجريبية كيفما كانت في الأول.</p>
-    <div style="display:flex;gap:10px;margin-top:20px"><button class="btn" style="flex:1" onclick="S=seed();save();closeModal();renderOwner();renderHome();toast('رجعات التجربة من الأول ★')">آه، عاود</button>
+function resetDemo(){if(!ownerOnly())return;
+  openModal(`<h3>إعادة تعيين البيانات؟</h3><p style="color:var(--mut)">غادي ترجع البيانات كيفما كانت في الأول.</p>
+    <div style="display:flex;gap:10px;margin-top:20px"><button class="btn" style="flex:1" onclick="confirmResetDemo()">آه، عاود</button>
     <button class="btn ghost" style="flex:1" onclick="closeModal()">لا</button></div>`);
 }
 

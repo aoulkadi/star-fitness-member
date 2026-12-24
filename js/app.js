@@ -288,6 +288,7 @@ function authErrorText(err){
   const m=((err&&err.message)||"").toLowerCase(),code=(err&&err.code)||"";
   if(code==="invalid_credentials"||m.includes("invalid login"))return "الإيميل ولا كلمة السر غلط. تأكد منهم وعاود، ولا دخل بالكود من 6 أرقام اللي كيوصلك في Gmail ديالك.";
   if(code==="user_already_exists"||m.includes("already registered"))return "هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود من 6 أرقام في Gmail ديالك.";
+  if(m.includes("different from the old")||m.includes("same as the old")||code==="same_password")return "كلمة السر الجديدة هي نفسها القديمة. اختار وحدة أخرى مختلفة عليها.";
   if(m.includes("password should be")||code==="weak_password")return "كلمة السر قصيرة. خاصها على الأقل 6 حروف ولا أرقام.";
   if(m.includes("rate limit")||m.includes("too many")||code==="over_email_send_rate_limit")return "تصيفطو بزاف ديال الإيميلات في وقت قصير. صبر شوية وعاود.";
   if(m.includes("token")||m.includes("otp")||code==="otp_expired")return "الكود غلط ولا سالات الصلاحية ديالو. طلب كود جديد من 6 أرقام ودخلو بسرعة.";
@@ -527,7 +528,76 @@ function authButtonClick(){
       <span>الإيميل مؤكد بالكود ✓ · ${isOwnerAccount()?"حساب صاحب الصالة ★":"حساب عضو"}</span></div>
       <span class="chip green">مسجل ✓</span></div>
     <button class="btn" style="width:100%;margin-top:14px" onclick="closeModal();go('${isOwnerAccount()?"owner":"member"}')">${isOwnerAccount()?"لوحة صاحب الصالة":"فضاء العضو — كود QR ديالي"}</button>
+    <button class="btn ghost" style="width:100%;margin-top:10px" onclick="openChangePassword()">بدل كلمة السر</button>
     <button class="btn ghost" style="width:100%;margin-top:10px" onclick="logout()">تسجيل الخروج</button>`);
+}
+/* Signed-in user (member or owner) changes their own password:
+   the current password is checked first, so a phone left open in
+   someone else's hands cannot be used to take over the account. */
+function cpMsg(txt,kind){
+  const m=$("cpMsg");if(!m)return;
+  m.textContent=txt||"";m.className=txt?(kind||"err"):"";
+}
+function openChangePassword(){
+  if(!currentUser){intendedView="auto";openAuth("login");return}
+  openModal(`<h3>بدل كلمة السر</h3>
+    <p class="cp-note">دخل كلمة السر الحالية ديالك، ومن بعد قاد وحدة جديدة. من هنا لقدام غادي تدخل بالجديدة، والكود من 6 أرقام في Gmail ديالك غادي يبقى مطلوب في كل دخول.</p>
+    <div id="cpMsg" role="alert"></div>
+    <form id="changePassForm" novalidate onsubmit="return handleChangePassword(event)">
+      <div class="field"><label for="cpCurrent">كلمة السر الحالية</label>
+        <div class="pw-wrap"><input id="cpCurrent" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••" required>
+        <button type="button" class="pw-eye" onclick="togglePw('cpCurrent',this)" aria-label="بين ولا خبي كلمة السر">بين</button></div></div>
+      <div class="field"><label for="cpNew">كلمة السر الجديدة (على الأقل 6 حروف ولا أرقام)</label>
+        <div class="pw-wrap"><input id="cpNew" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••" required>
+        <button type="button" class="pw-eye" onclick="togglePw('cpNew',this)" aria-label="بين ولا خبي كلمة السر">بين</button></div></div>
+      <div class="field"><label for="cpNew2">عاود كلمة السر الجديدة</label>
+        <div class="pw-wrap"><input id="cpNew2" type="password" dir="ltr" autocomplete="new-password" placeholder="••••••••" required>
+        <button type="button" class="pw-eye" onclick="togglePw('cpNew2',this)" aria-label="بين ولا خبي كلمة السر">بين</button></div></div>
+      <button class="btn" style="width:100%;margin-top:4px" type="submit" id="cpBtn">حفظ كلمة السر الجديدة ★</button>
+    </form>
+    <div class="auth-links">
+      <button type="button" class="link-btn" onclick="forgotCurrentPassword()">نسيتي كلمة السر الحالية؟</button>
+      <button type="button" class="link-btn" onclick="authButtonClick()">رجوع للحساب</button>
+    </div>`);
+  if(matchMedia("(min-width:760px)").matches)setTimeout(()=>{const f=$("cpCurrent");if(f)f.focus()},80);
+}
+function forgotCurrentPassword(){
+  const email=currentUser?currentUser.email:"";
+  closeModal();openAuth("forgot");
+  if(email)$("fpEmail").value=email;
+  authMsg("ما شي مشكل: صيفط كود 6 أرقام ل Gmail ديالك وقاد بيه كلمة سر جديدة.","info");
+}
+async function handleChangePassword(e){
+  e.preventDefault();
+  if(!currentUser){closeModal();intendedView="auto";openAuth("login");return false}
+  if(!sb){cpMsg("تعذر الاتصال بخدمة تسجيل الدخول. تأكد من الإنترنت وعاود تحميل الصفحة.");return false}
+  const current=$("cpCurrent").value,newPass=$("cpNew").value,newPass2=$("cpNew2").value;
+  if(!current){cpMsg("دخل كلمة السر الحالية ديالك أولاً");$("cpCurrent").focus();return false}
+  if(newPass.length<6){cpMsg("كلمة السر الجديدة خاصها على الأقل 6 حروف ولا أرقام");$("cpNew").focus();return false}
+  if(newPass!==newPass2){cpMsg("كلمة السر الجديدة ما متطابقاش في الخانتين. عاود تأكد منها");$("cpNew2").focus();return false}
+  if(newPass===current){cpMsg("كلمة السر الجديدة هي نفسها الحالية. اختار وحدة أخرى مختلفة عليها");$("cpNew").focus();return false}
+  const btn=$("cpBtn");btn.disabled=true;btn.textContent="كنبدلوها… صبر شوية";
+  cpMsg("");
+  /* Verify the current password against the account before changing it. */
+  suppressAuthProceed=true;
+  const check=await sb.auth.signInWithPassword({email:currentUser.email,password:current});
+  suppressAuthProceed=false;
+  if(check.error){
+    btn.disabled=false;btn.textContent="حفظ كلمة السر الجديدة ★";
+    cpMsg(check.error.code==="invalid_credentials"||/invalid login/i.test(check.error.message||"")
+      ?"كلمة السر الحالية غلط. تأكد منها وعاود، ولا ضغط على «نسيتي كلمة السر الحالية؟» من تحت."
+      :authErrorText(check.error));
+    vibrate([70,50,70]);$("cpCurrent").focus();return false;
+  }
+  if(check.data&&check.data.user)currentUser=check.data.user;
+  const {data,error}=await sb.auth.updateUser({password:newPass});
+  btn.disabled=false;btn.textContent="حفظ كلمة السر الجديدة ★";
+  if(error){cpMsg(authErrorText(error));vibrate([70,50,70]);return false}
+  if(data&&data.user)currentUser=data.user;
+  updateAuthUI();closeModal();
+  vibrate([50,60,50,60,140]);beep(true);
+  toast("تبدلات كلمة السر ديالك ✓ من هنا لقدام دخل بالجديدة ★");
+  return false;
 }
 async function saveRecoveryPassword(){
   if(!sb)return;
@@ -854,7 +924,8 @@ function renderMember(){
   const m=me(),d=daysLeft(m);
   $("memberName").textContent=(authName()||m.name).split(" ")[0];
   $("memberAccount").innerHTML=currentUser
-    ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>`
+    ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>
+      <button type="button" class="change-pass-btn" onclick="openChangePassword()">بدل كلمة السر</button>`
     :"";
   $("daysLeft").textContent=Math.max(0,d);
   $("expiryDate").textContent=fmtD(m.expiry);

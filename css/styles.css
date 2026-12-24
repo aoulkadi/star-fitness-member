@@ -570,3 +570,14 @@ footer .foot-links button:hover{color:#ff8a83}
 #auth::before{background:linear-gradient(0deg,rgba(0,0,0,.97),rgba(0,0,0,.9) 55%,rgba(0,0,0,.82))!important}
 .auth-card{background:#101013!important}
 .pw-eye{background:#e10600!important;color:#fff!important;z-index:2}
+/* no demo entry: QR / owner panel open only with a real account */
+.intro-secondary{grid-template-columns:1fr!important}
+#pasteCodeBtn{width:100%;margin-top:12px}
+/* ===== marking done: today only, yesterday until 04:00, never tomorrow ===== */
+.tick:disabled{cursor:not-allowed;opacity:.45;border-style:dashed}
+.ex-item.locked .tick{background:transparent;border-color:var(--line);color:#8a8a93}
+.ex-item.locked.done .tick{background:rgba(0,200,83,.35);border-color:rgba(0,200,83,.5);color:#fff}
+.ex-weight input:disabled,.ex-weight .btn:disabled{opacity:.45;cursor:not-allowed}
+.day-lock-note{display:flex;gap:10px;align-items:flex-start;border:1px solid rgba(255,179,0,.5);background:rgba(255,179,0,.1);color:#ffe1a1;border-radius:16px;padding:12px 15px;font-weight:800;line-height:1.85;margin:0 0 12px}
+.day-lock-note.grace{border-color:rgba(0,200,83,.5);background:rgba(0,200,83,.1);color:#a7f3c9}
+.day-btn.locked:not(.on){opacity:.55}

@@ -82,7 +82,7 @@ function seed(){
     checkins:[{name:"يوسف العلوي",time:t-3*36e5},{name:"خديجة مرابط",time:t-2*36e5},{name:"ياسين الحمداوي",time:t-5e6},{name:"مريم التازي",time:t-18e5}],
     prices:[{name:"شهر — حديد",amount:200,per:"/ شهر",feats:["الماكينات والأوزان كاملة","الدوش والخزانة","QR الدخول في التلفون"]},
             {name:"شهر — حديد + بوكس",amount:250,per:"/ شهر",hot:true,feats:["كلشي ديال الحديد","حصص البوكس كاملة","البرنامج وسجل الأوزان","تذكير واتساب قبل التجديد"]},
-            {name:"3 شهور — كلشي",amount:600,per:"/ 3 شهور",feats:["حديد + بوكس بلا حدود","توفير 150 درهم","أولوية الحجز في الحصص"]}],
+            {name:"3 شهور — كلشي",amount:600,per:"/ 3 شهور",feats:["حديد + بوكس بلا حدود","توفير 150 درهم على 3 شهور ديال عرض 250 درهم","أولوية الحجز في الحصص"]}],
     classes:[{id:"c1",name:"Boxing — مبتدئين",day:"الاثنين والأربعاء",time:"19:00",cap:16,booked:["خديجة مرابط","سلمى بناني","يوسف العلوي","مريم التازي","حمزة الإدريسي","نادية العلمي","كريم الوزاني","رضا الشرقاوي","ياسين الحمداوي"]},
              {id:"c2",name:"Boxing — متقدمين",day:"الثلاثاء والخميس",time:"20:00",cap:12,booked:["يوسف العلوي","حمزة الإدريسي","رضا الشرقاوي","هشام برادة","أمين الرامي","سفيان بنعمر","عمر الفاسي","كريم الوزاني","ياسين الحمداوي","أنس الصقلي","مريم التازي"]},
              {id:"c3",name:"Sparring — السبت",day:"السبت",time:"17:00",cap:10,booked:["حمزة الإدريسي","رضا الشرقاوي","هشام برادة"]}],
@@ -95,7 +95,7 @@ function seed(){
 }
 let S;
 try{S=JSON.parse(localStorage.getItem("starfitness_demo_v1"))||seed()}catch(e){S=seed()}
-const save=()=>{try{localStorage.setItem("starfitness_demo_v1",JSON.stringify(S))}catch(e){}};
+const save=()=>{try{if(typeof demoMode!=="undefined"&&demoMode)return;localStorage.setItem("starfitness_demo_v1",JSON.stringify(S))}catch(e){}};
 const me=()=>S.members[S.me]||S.members[0];
 /* Upgrade saved demo data: every member gets their own week + weight log.
    The old single list / Bench-only log of the demo member is carried over. */
@@ -138,55 +138,58 @@ function logWeight(m,exercise,kg){
 let AC=null,master=null,musicOn=false,chordTimer=null;
 const CHORDS=[[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7],[164.8,196,246.9]];
 let chordIdx=0;
-function startMusic(){
-  if(AC){AC.resume();return}
-  try{
-    AC=new (window.AudioContext||window.webkitAudioContext)();
-    master=AC.createGain();master.gain.value=0;
-    const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;
-    master.connect(lp);lp.connect(AC.destination);
-    master.gain.linearRampToValueAtTime(0.055,AC.currentTime+2.5);
-    musicOn=true;$("musicBtn").classList.add("playing");
-    const playChord=()=>{
-      if(!musicOn)return;
-      const notes=CHORDS[chordIdx++%CHORDS.length],t=AC.currentTime;
-      notes.forEach((f,i)=>{
-        const o=AC.createOscillator(),g=AC.createGain();
-        o.type=i?"sine":"triangle";o.frequency.value=f;
-        g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(i?0.16:0.22,t+1.4);
-        g.gain.linearRampToValueAtTime(0,t+4.4);
-        o.connect(g);g.connect(master);o.start(t);o.stop(t+4.6);
-      });
-      const b=AC.createOscillator(),bg=AC.createGain();
-      b.type="sine";b.frequency.value=notes[0]/2;
-      bg.gain.setValueAtTime(0,t);bg.gain.linearRampToValueAtTime(0.3,t+0.4);bg.gain.linearRampToValueAtTime(0,t+3.8);
-      b.connect(bg);bg.connect(master);b.start(t);b.stop(t+4);
-      chordTimer=setTimeout(playChord,4200);
-    };
-    playChord();
-  }catch(e){}
+function setMusicUI(){
+  const b=$("musicBtn");if(!b)return;
+  b.classList.toggle("playing",musicOn);
+  b.setAttribute("aria-pressed",musicOn?"true":"false");
+  b.setAttribute("aria-label",musicOn?"إيقاف الموسيقى":"تشغيل الموسيقى");
+  const l=$("musicLabel");if(l)l.textContent=musicOn?"خدامة":"واقفة";b.title=musicOn?"الموسيقى خدامة — اضغط باش توقفها":"الموسيقى واقفة — اضغط باش تشغلها";
 }
-function toggleMusic(){
-  if(!AC){startMusic();toast("الموسيقى خدامة — بصوت ناقص 🎧");return}
-  musicOn=!musicOn;
-  if(musicOn){AC.resume();master.gain.linearRampToValueAtTime(0.055,AC.currentTime+1);$("musicBtn").classList.add("playing");clearTimeout(chordTimer);chordIdx=0;startMusicResume()}
-  else{master.gain.linearRampToValueAtTime(0,AC.currentTime+0.6);$("musicBtn").classList.remove("playing");clearTimeout(chordTimer)}
+function playChordLoop(){
+  clearTimeout(chordTimer);
+  if(!musicOn||!AC)return;
+  const notes=CHORDS[chordIdx++%CHORDS.length],t=AC.currentTime;
+  notes.forEach((f,i)=>{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=i?"sine":"triangle";o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(i?0.16:0.22,t+1.4);
+    g.gain.linearRampToValueAtTime(0,t+4.4);
+    o.connect(g);g.connect(master);o.start(t);o.stop(t+4.6);
+  });
+  const b=AC.createOscillator(),bg=AC.createGain();
+  b.type="sine";b.frequency.value=notes[0]/2;
+  bg.gain.setValueAtTime(0,t);bg.gain.linearRampToValueAtTime(0.3,t+0.4);bg.gain.linearRampToValueAtTime(0,t+3.8);
+  b.connect(bg);bg.connect(master);b.start(t);b.stop(t+4);
+  chordTimer=setTimeout(playChordLoop,4200);
+}
+async function toggleMusic(){
+  try{
+    if(!AC){
+      AC=new (window.AudioContext||window.webkitAudioContext)();
+      master=AC.createGain();master.gain.value=0;
+      const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;
+      master.connect(lp);lp.connect(AC.destination);
+    }
+    if(!musicOn){
+      await AC.resume();
+      musicOn=true;setMusicUI();
+      master.gain.cancelScheduledValues(AC.currentTime);
+      master.gain.linearRampToValueAtTime(0.055,AC.currentTime+1.2);
+      playChordLoop();
+      toast("الموسيقى خدامة — بصوت ناقص");
+    }else{
+      musicOn=false;setMusicUI();clearTimeout(chordTimer);
+      master.gain.cancelScheduledValues(AC.currentTime);
+      master.gain.linearRampToValueAtTime(0,AC.currentTime+0.5);
+      toast("وقفات الموسيقى");
+    }
+  }catch(e){musicOn=false;setMusicUI();toast("الموسيقى ما قدراتش تخدم في هاد المتصفح")}
   vibrate(15);
 }
-function startMusicResume(){ /* restart chord loop after unmute */
-  const ev=new Event("x"); /* loop restarts via timeout chain below */
-  clearTimeout(chordTimer);
-  const step=()=>{ if(!musicOn)return; const notes=CHORDS[chordIdx++%CHORDS.length],t=AC.currentTime;
-    notes.forEach((f,i)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=i?"sine":"triangle";o.frequency.value=f;
-      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(i?0.16:0.22,t+1.4);g.gain.linearRampToValueAtTime(0,t+4.4);
-      o.connect(g);g.connect(master);o.start(t);o.stop(t+4.6)});
-    chordTimer=setTimeout(step,4200)};
-  step();
-}
 $("musicBtn").addEventListener("click",e=>{e.stopPropagation();toggleMusic()});
-document.addEventListener("pointerdown",function once(){startMusic();document.removeEventListener("pointerdown",once)},{once:false});
+setMusicUI();
 function beep(ok){
-  if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
+  if(!AC)return;if(AC.state==="suspended")AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();
   o.type="sine";o.frequency.setValueAtTime(ok?880:220,t);if(ok)o.frequency.setValueAtTime(1320,t+0.12);
   g.gain.setValueAtTime(0.12,t);g.gain.exponentialRampToValueAtTime(0.001,t+(ok?0.35:0.5));
   o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+0.55);
@@ -195,7 +198,7 @@ function beep(ok){
 /* ================= toast / modal / particles ================= */
 let toastT;
 function toast(msg){$("toastTxt").textContent=msg;$("toast").classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("show"),3200)}
-function openModal(html){$("sheet").innerHTML=html;$("modal").classList.add("on")}
+function openModal(html){$("sheet").innerHTML='<div class="sheet-close-row"><button class="sheet-close" onclick="closeModal()" aria-label="سد">✕</button></div>'+html;$("modal").classList.add("on")}
 function closeModal(){$("modal").classList.remove("on")}
 $("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeModal()});
 function burst(x,y){
@@ -224,6 +227,11 @@ let sb=null;
 try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){sb=null}
 let currentUser=null;          /* signed-in Supabase user, or null */
 let intendedMode="member";     /* where to land after login */
+let demoMode=false;            /* sales demo: in-memory sample data, no real account */
+let realS=null;                /* real dataset parked while demo runs on seed() */
+function restoreRealData(){if(realS){S=realS;realS=null}}
+let selectedPlan="";           /* plan picked on pricing: interest only, never activates */
+let pendingBooking="";         /* boxing class picked before login/demo */
 let intendedView="member";
 let authCtx={type:"signup",email:""};  /* signup | email | recovery */
 let suppressAuthProceed=false; /* password step: session exists briefly, code still required */
@@ -235,6 +243,8 @@ const isOwnerAccount=()=>{
   const md=currentUser.app_metadata||{};
   return md.role==="owner"||(Array.isArray(md.roles)&&md.roles.includes("owner"));
 };
+const canOwner=()=>isOwnerAccount()||(demoMode&&mode==="owner");
+const hasAccess=()=>!!currentUser||demoMode;
 const OWNER_DENIED="هاد الحساب ماشي حساب صاحب الصالة. لوحة التحكم كتفتح غير لحساب صاحب الصالة المصرّح بيه.";
 let resendTimer=null,resendLeft=0;
 const authName=()=>currentUser?((currentUser.user_metadata||{}).full_name||""):"";
@@ -246,17 +256,17 @@ function authMsg(txt,kind){
 function authBusy(btnId,busy,label){
   const b=$(btnId);if(!b)return;
   b.disabled=busy;
-  if(busy){b.dataset.label=b.textContent;b.textContent="كيتصيفط… صبر شوية ⏳"}
+  if(busy){b.dataset.label=b.textContent;b.textContent="كيتصيفط… صبر شوية "}
   else if(label||b.dataset.label)b.textContent=label||b.dataset.label;
 }
 function authErrorText(err){
   const m=((err&&err.message)||"").toLowerCase(),code=(err&&err.code)||"";
-  if(code==="invalid_credentials"||m.includes("invalid login"))return "الإيميل ولا كلمة السر غلط. تأكد منهم وعاود، ولا دخل بالكود اللي كيوصلك في Gmail.";
-  if(code==="user_already_exists"||m.includes("already registered"))return "هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود.";
+  if(code==="invalid_credentials"||m.includes("invalid login"))return "الإيميل ولا كلمة السر غلط. تأكد منهم وعاود، ولا دخل بالكود من 6 أرقام اللي كيوصلك في Gmail ديالك.";
+  if(code==="user_already_exists"||m.includes("already registered"))return "هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود من 6 أرقام في Gmail ديالك.";
   if(m.includes("password should be")||code==="weak_password")return "كلمة السر قصيرة. خاصها على الأقل 6 حروف ولا أرقام.";
   if(m.includes("rate limit")||m.includes("too many")||code==="over_email_send_rate_limit")return "تصيفطو بزاف ديال الإيميلات في وقت قصير. صبر شوية وعاود.";
-  if(m.includes("token")||m.includes("otp")||code==="otp_expired")return "الكود غلط ولا سالات الصلاحية ديالو. طلب كود جديد ودخلو بسرعة.";
-  if(m.includes("signups not allowed"))return "هاد الإيميل ما مسجلش عندنا بعد. قاد حساب جديد أولاً وغادي يوصلك كود التأكيد.";
+  if(m.includes("token")||m.includes("otp")||code==="otp_expired")return "الكود غلط ولا سالات الصلاحية ديالو. طلب كود جديد من 6 أرقام ودخلو بسرعة.";
+  if(m.includes("signups not allowed"))return "هاد الإيميل ما مسجلش عندنا بعد. قاد حساب جديد أولاً وغادي يوصلك كود التأكيد من 6 أرقام في Gmail ديالك.";
   if(m.includes("failed to fetch")||m.includes("network"))return "مشكل في الاتصال. تأكد من الإنترنت وعاود.";
   return "وقع مشكل: "+((err&&err.message)||"عاود المحاولة");
 }
@@ -266,10 +276,10 @@ function needSb(){
   return false;
 }
 const AUTH_TITLES={
-  login:["تسجيل الدخول","دخل بالإيميل وكلمة السر ديالك، ومن بعد غادي يوصلك كود في Gmail: دخلو باش تكمل الدخول."],
-  signup:["حساب جديد ★","قاد حسابك بالإيميل وكلمة سر من اختيارك، وغادي يوصلك كود التأكيد في Gmail."],
-  otp:["الدخول بالكود","بلا كلمة سر: دخل الإيميل ديالك وغادي يوصلك كود الدخول في Gmail."],
-  forgot:["نسيت كلمة السر؟","دخل الإيميل ديالك وغادي يوصلك كود في Gmail باش تقاد كلمة سر جديدة."]
+  login:["تسجيل الدخول","دخل بالإيميل وكلمة السر ديالك، ومن بعد غادي يوصلك كود من 6 أرقام في Gmail ديالك، دخلو باش تكمل الدخول."],
+  signup:["حساب جديد ★","قاد حسابك بالإيميل وكلمة سر من اختيارك، وغادي يوصلك كود التأكيد من 6 أرقام في Gmail ديالك."],
+  otp:["الدخول بالكود","بلا كلمة سر: دخل الإيميل ديالك وغادي يوصلك كود الدخول من 6 أرقام في Gmail ديالك."],
+  forgot:["نسيت كلمة السر؟","دخل الإيميل ديالك وغادي يوصلك كود من 6 أرقام في Gmail ديالك باش تقاد كلمة سر جديدة."]
 };
 function switchAuthTab(tab){
   authMsg("");
@@ -277,12 +287,20 @@ function switchAuthTab(tab){
   ["login","signup","otp","forgot"].forEach(t=>$(t+"Form").hidden=t!==tab);
   document.querySelectorAll("#authTabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab));
   $("authTabs").style.display=tab==="forgot"?"none":"";
-  const t=AUTH_TITLES[tab];$("authTitle").textContent=t[0];$("authSub").textContent=t[1];
+  const t=AUTH_TITLES[tab];$("authTitle").textContent=t[0];$("authSub").textContent=t[1];updateChosenPlan();
   vibrate(10);
   const first=$(tab==="login"?"liEmail":tab==="signup"?"suName":tab==="otp"?"otpEmail":"fpEmail");
   if(first&&matchMedia("(min-width:760px)").matches)setTimeout(()=>first.focus(),80);
 }
+function updateChosenPlan(){
+  const el=$("chosenPlan");if(!el)return;
+  el.classList.toggle("on",!!selectedPlan);
+  el.textContent=selectedPlan?("العرض اللي اخترتي: "+selectedPlan+". الخلاص كاش في الصالة عند صاحب الصالة، وهو اللي كيفتح ولا كيزيد الاشتراك بعد الخلاص. قاد الحساب بوحدو ما كيزيد حتى شهر."):"";
+  const d=$("demoAuthBtn");
+  if(d)d.textContent=intendedMode==="owner"?"تجربة صاحب الصالة بلا حساب":"تجربة العضو بلا حساب";
+}
 function openAuth(tab){
+  updateChosenPlan();
   $("auth").classList.add("on");
   document.body.style.overflow="hidden";
   switchAuthTab(tab||"login");
@@ -294,7 +312,7 @@ function closeAuth(){
 }
 function togglePw(id,btn){
   const i=$(id),show=i.type==="password";
-  i.type=show?"text":"password";btn.textContent=show?"🙈":"👁";i.focus();
+  i.type=show?"text":"password";btn.textContent=show?"خبي":"بين";btn.setAttribute("aria-label",show?"خبي كلمة السر":"بين كلمة السر");i.focus();
 }
 function showCodeStep(type,email,note){
   authCtx={type,email};
@@ -304,7 +322,7 @@ function showCodeStep(type,email,note){
   $("codeEmail").textContent=email;
   $("newPassField").hidden=type!=="recovery";
   $("authTitle").textContent=type==="recovery"?"كود تبديل كلمة السر":type==="email"?"كود الدخول":"تأكيد الإيميل ✉";
-  $("authSub").textContent=note||"دخل الكود اللي وصلك في Gmail باش نكملو.";
+  $("authSub").textContent=note||"دخل الكود من 6 أرقام اللي وصلك في Gmail ديالك باش نكملو.";
   document.querySelectorAll("#codeBoxes input").forEach(i=>i.value="");
   startResendCooldown();
   setTimeout(()=>{const f=document.querySelector("#codeBoxes input");if(f)f.focus()},120);
@@ -330,13 +348,14 @@ async function resendAuthCode(){
   else if(authCtx.type==="email")r=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
   else r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
   if(r.error){authMsg(authErrorText(r.error));return}
-  authMsg("تصيفط كود جديد لـ "+email+" — شوف Gmail ديالك ✉","ok");
+  authMsg("تصيفط كود جديد من 6 أرقام ل "+email+" — شوف Gmail ديالك ✉","ok");
   startResendCooldown();vibrate([30,40,60]);
 }
 let lastProceed=0;
 function proceedAfterAuth(welcome){
   if(Date.now()-lastProceed<1600)return; /* form + auth listener can both fire */
   lastProceed=Date.now();
+  demoMode=false;restoreRealData();
   updateAuthUI();
   closeAuth();
   if(intendedMode==="owner"&&!isOwnerAccount()){
@@ -344,6 +363,8 @@ function proceedAfterAuth(welcome){
   }
   applyMode(intendedMode,false);
   go(intendedView);
+  if(pendingBooking){const id=pendingBooking;pendingBooking="";setTimeout(()=>{go("member");const c=S.classes.find(x=>x.id===id);if(c&&!c.booked.includes(me().name))bookClass(id)},80)}
+  if(selectedPlan)welcome=(welcome||"مرحباً بيك")+" — العرض المختار: "+selectedPlan+". الخلاص كاش في الصالة، وصاحب الصالة كيفتح الاشتراك بعد الخلاص.";
   vibrate([50,60,50,60,140]);beep(true);burst(innerWidth/2,innerHeight*.45);
   toast(welcome||("مرحباً بيك"+(authName()?" "+authName().split(" ")[0]:"")+" في Star Fitness ★"));
 }
@@ -358,8 +379,8 @@ async function handleLogin(e){
   if(error){
     suppressAuthProceed=false;authBusy("liBtn",false);
     if(error.code==="email_not_confirmed"||/not confirmed/i.test(error.message||"")){
-      authMsg("الإيميل ديالك مازال ما تأكدش. صيفطنا ليك كود تأكيد جديد في Gmail، دخلو هنا باش يتفتح الحساب.","info");
-      showCodeStep("signup",email,"الحساب موجود، خاص غير تأكيد الإيميل بالكود اللي وصلك في Gmail.");
+      authMsg("الإيميل ديالك مازال ما تأكدش. صيفطنا ليك كود تأكيد جديد من 6 أرقام في Gmail ديالك، دخلو هنا باش يتفتح الحساب.","info");
+      showCodeStep("signup",email,"الحساب موجود، خاص غير تأكيد الإيميل بالكود من 6 أرقام اللي وصلك في Gmail ديالك.");
       sb.auth.resend({type:"signup",email});
       return;
     }
@@ -376,8 +397,8 @@ async function handleLogin(e){
     authMsg("كلمة السر صحيحة، ولكن تعذر صيفط الكود دابا: "+authErrorText(otp.error));
     return;
   }
-  showCodeStep("email",email,"كلمة السر صحيحة ✓ بقى غير الكود: صيفطنا ليك كود في Gmail، دخلو هنا باش تكمل الدخول.");
-  authMsg("تصيفط كود الدخول لـ "+email+" ✉","ok");
+  showCodeStep("email",email,"كلمة السر صحيحة ✓ بقى غير الكود: صيفطنا ليك كود من 6 أرقام في Gmail، دخلو هنا باش تكمل الدخول.");
+  authMsg("تصيفط كود الدخول من 6 أرقام ل "+email+" ✉","ok");
 }
 async function handleSignup(e){
   e.preventDefault();if(!needSb())return;
@@ -385,7 +406,7 @@ async function handleSignup(e){
   const email=$("suEmail").value.trim().toLowerCase();
   const pass=$("suPass").value,pass2=$("suPass2").value;
   if(name.length<2){authMsg("دخل الاسم الكامل ديالك");return}
-  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com — الكود غادي يوصلك فيه");return}
+  if(!validEmail(email)){authMsg("دخل إيميل صحيح، مثال: name@gmail.com — الكود من 6 أرقام غادي يوصلك فيه");return}
   if(pass.length<6){authMsg("كلمة السر خاصها على الأقل 6 حروف ولا أرقام");return}
   if(pass!==pass2){authMsg("كلمة السر ما متطابقاش في الخانتين. عاود تأكد منها");return}
   authMsg("");authBusy("suBtn",true);
@@ -396,11 +417,11 @@ async function handleSignup(e){
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
   if(data.session&&data.user){currentUser=data.user;proceedAfterAuth("تقاد الحساب ديالك — مرحباً بيك "+name.split(" ")[0]+" ★");return}
   if(data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){
-    authMsg("هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود اللي كيوصلك في Gmail.","info");
+    authMsg("هاد الإيميل مسجل من قبل. سجل الدخول بيه، ولا دخل بالكود من 6 أرقام اللي كيوصلك في Gmail ديالك.","info");
     switchAuthTab("login");$("liEmail").value=email;return;
   }
-  showCodeStep("signup",email,"تقاد الحساب! بقى غير تأكيد الإيميل: دخل الكود اللي وصلك في Gmail.");
-  authMsg("تصيفط كود التأكيد لـ "+email+" ✉","ok");
+  showCodeStep("signup",email,"تقاد الحساب! بقى غير تأكيد الإيميل: دخل الكود من 6 أرقام اللي وصلك في Gmail ديالك.");
+  authMsg("تصيفط كود التأكيد من 6 أرقام ل "+email+" ✉","ok");
 }
 async function handleOtpLogin(e){
   e.preventDefault();if(!needSb())return;
@@ -410,7 +431,7 @@ async function handleOtpLogin(e){
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
   authBusy("otpBtn",false);
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
-  showCodeStep("email",email,"تصيفط ليك كود الدخول في Gmail. دخلو هنا وتدخل مباشرة، بلا كلمة سر.");
+  showCodeStep("email",email,"تصيفط ليك كود الدخول من 6 أرقام في Gmail ديالك. دخلو هنا وتدخل مباشرة، بلا كلمة سر.");
 }
 async function handleForgot(e){
   e.preventDefault();if(!needSb())return;
@@ -420,7 +441,7 @@ async function handleForgot(e){
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
   authBusy("fpBtn",false);
   if(error){authMsg(authErrorText(error));vibrate([70,50,70]);return}
-  showCodeStep("recovery",email,"تصيفط ليك كود في Gmail. دخلو هنا وقاد كلمة سر جديدة ديالك.");
+  showCodeStep("recovery",email,"تصيفط ليك كود من 6 أرقام في Gmail ديالك. دخلو هنا وقاد كلمة سر جديدة ديالك.");
 }
 async function verifyAuthCode(){
   if(!needSb())return;
@@ -446,9 +467,11 @@ async function verifyAuthCode(){
 }
 function updateAuthUI(){
   const b=$("authBtn");
-  if(currentUser){
+  if(!currentUser&&demoMode){
+    b.textContent="وضع التجربة";b.classList.remove("signed");b.title="بيانات عرض محلية";
+  }else if(currentUser){
     const n=authName();
-    b.textContent="👤 "+(n?n.split(" ")[0]:currentUser.email.split("@")[0]);
+    b.textContent=" "+(n?n.split(" ")[0]:currentUser.email.split("@")[0]);
     b.classList.add("signed");b.title=currentUser.email;
   }else{
     b.textContent="تسجيل الدخول";b.classList.remove("signed");b.title="";
@@ -456,6 +479,12 @@ function updateAuthUI(){
   if(typeof renderNav==="function"&&typeof mode!=="undefined")renderNav();
 }
 function authButtonClick(){
+  if(!currentUser&&demoMode){
+    openModal(`<h3>وضع التجربة</h3><p style="color:var(--mut)">نتا في عرض تجريبي ببيانات محلية. حتى اشتراك حقيقي ما تفتح وحتى شهر ما تزاد. سجل الدخول بالإيميل وكود من 6 أرقام في Gmail ديالك باش تدخل بحسابك الحقيقي.</p>
+      <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal();intendedMode=mode;intendedView=mode==='owner'?'owner':'member';openAuth('login')">تسجيل الدخول الحقيقي</button>
+      <button class="btn ghost" style="width:100%;margin-top:10px" onclick="exitDemo()">خروج من التجربة</button>`);
+    return;
+  }
   if(!currentUser){intendedMode=mode;intendedView=mode==="owner"?"owner":"member";openAuth("login");return}
   const n=authName();
   openModal(`<h3>${n?esc(n):"الحساب ديالي"} ★</h3>
@@ -463,7 +492,7 @@ function authButtonClick(){
       <div class="grow"><b dir="ltr" style="text-align:left">${esc(currentUser.email)}</b>
       <span>الإيميل مؤكد بالكود ✓ · ${isOwnerAccount()?"حساب صاحب الصالة ★":"حساب عضو"}</span></div>
       <span class="chip green">مسجل ✓</span></div>
-    <button class="btn" style="width:100%;margin-top:14px" onclick="closeModal();go('${isOwnerAccount()?"owner":"member"}')">${isOwnerAccount()?"لوحة صاحب الصالة":"فضاء العضو — QR ديالي"}</button>
+    <button class="btn" style="width:100%;margin-top:14px" onclick="closeModal();go('${isOwnerAccount()?"owner":"member"}')">${isOwnerAccount()?"لوحة صاحب الصالة":"فضاء العضو — كود QR ديالي"}</button>
     <button class="btn ghost" style="width:100%;margin-top:10px" onclick="logout()">تسجيل الخروج</button>`);
 }
 async function saveRecoveryPassword(){
@@ -477,7 +506,7 @@ async function saveRecoveryPassword(){
 }
 async function logout(){
   if(sb)await sb.auth.signOut();
-  currentUser=null;updateAuthUI();closeModal();
+  currentUser=null;demoMode=false;restoreRealData();updateAuthUI();closeModal();
   go("home");vibrate(25);
   toast("تسجلتي الخروج. مرحباً بيك في أي وقت ★");
 }
@@ -517,7 +546,7 @@ async function initAuth(){
   if(hash.get("error_description")){
     intendedMode=mode;intendedView=mode==="owner"?"owner":"member";
     openAuth("login");
-    authMsg("الرابط اللي ضغطتي عليه سالات الصلاحية ديالو. سجل الدخول، ولا طلب كود جديد في Gmail.");
+    authMsg("الرابط اللي ضغطتي عليه سالات الصلاحية ديالو. سجل الدخول، ولا طلب كود جديد من 6 أرقام في Gmail ديالك.");
     history.replaceState(null,"",location.pathname+location.search);
   }
   if(!sb)return;
@@ -547,12 +576,13 @@ async function initAuth(){
 /* ================= intro ================= */
 const SLIDES=[
  {img:"assets/images/photo-03.jpg",kick:"STAR FITNESS ★",h:"أكبر صالة<br>في <em>المنطقة</em>",p:"الماكينات كاملين والجو كيشهيك تترينا."},
- {img:"assets/images/photo-04.jpg",kick:"BOXING",h:"بلاصة خاصة<br>بـ<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
+ {img:"assets/images/photo-04.jpg",kick:"BOXING",h:"بلاصة خاصة<br>ب<em>البوكس</em>",p:"حصص للمبتدئين والمتقدمين، وحجز بلاصتك من تلفونك."},
  {img:"assets/images/photo-05.jpg",kick:"IRON",h:"القوة كتتبنى<br><em>نهار بنهار</em>",p:"برنامجك، أوزانك، وتقدمك — مسجلين وكيبانو ليك."},
- {img:"assets/images/photo-06.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بـ QR."}
+ {img:"assets/images/photo-06.jpg",kick:"COMFORT",h:"دوش وخزانة<br>باش ترجع <em>نقي</em>",p:"تترينا، تدوش، وترجع لدارك مرتاح. وبلا كارط: الدخول بكود QR في تلفونك."}
 ];
 let slideI=0,slideT=null;
-$("introSlides").innerHTML=SLIDES.map((s,i)=>`<div class="slide${i===0?" on":""}"><img src="${s.img}" alt=""><div class="cap"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p>${s.p}</p></div></div>`).join("");
+SLIDES.forEach(s=>{const im=new Image();im.src=s.img});
+$("introSlides").innerHTML=SLIDES.map((s,i)=>`<div class="slide${i===0?" on":""}"><img src="${s.img}" alt="" loading="eager" decoding="async"><div class="cap"><div class="kick">${s.kick}</div><h2>${s.h}</h2><p>${s.p}</p></div></div>`).join("");
 $("introBars").innerHTML=SLIDES.map(()=>"<i><b></b></i>").join("");
 function showSlide(i){
   slideI=i;
@@ -560,24 +590,22 @@ function showSlide(i){
   document.querySelectorAll("#introBars i").forEach((el,j)=>{el.className="";void el.offsetWidth;el.className=j<i?"done":j===i?"run":""});
   clearTimeout(slideT);
   if(typeof introPaused!=="undefined"&&introPaused)return;
-  if(i<SLIDES.length-1)slideT=setTimeout(()=>showSlide(i+1),9000);
-  else slideT=setTimeout(()=>enterSite(mode),10000);
+  if(i<SLIDES.length-1)slideT=setTimeout(()=>showSlide(i+1),3600);
+  else slideT=setTimeout(()=>dismissIntro(),3600);
 }
 let introPaused=false;
-function setIntroPause(p){introPaused=p;$("intro").classList.toggle("paused",p);$("introPause").textContent=p?"▶":"⏸";clearTimeout(slideT);if(!p)showSlide(slideI)}
+function setIntroPause(p){introPaused=p;$("intro").classList.toggle("paused",p);const b=$("introPause");b.textContent=p?"تشغيل المقدمة":"إيقاف مؤقت";b.setAttribute("aria-pressed",p?"true":"false");b.setAttribute("aria-label",p?"تشغيل المقدمة":"إيقاف المقدمة مؤقتاً");clearTimeout(slideT);if(!p)showSlide(slideI)}
 $("introPause").addEventListener("click",e=>{e.stopPropagation();setIntroPause(!introPaused)});
-$("intro").addEventListener("pointerenter",e=>{if(e.pointerType==="mouse"&&!introPaused)setIntroPause(true)});
-$("intro").addEventListener("pointerleave",e=>{if(e.pointerType==="mouse"&&introPaused)setIntroPause(false)});
-function endIntro(){clearTimeout(slideT);window.scrollTo(0,0);$("intro").classList.add("gone");setTimeout(()=>$("intro").remove(),450);vibrate(20)}
+function endIntro(){clearTimeout(slideT);window.scrollTo(0,0);const el=$("intro");if(!el)return;el.classList.add("gone");setTimeout(()=>el.remove(),450);vibrate(20)}
+function dismissIntro(){endIntro();go("home")}
 $("intro").addEventListener("click",e=>{
-  if(e.target.closest(".intro-actions")||e.target.closest("#introPause"))return;
-  startMusic();
-  if(slideI<SLIDES.length-1)showSlide(slideI+1);else endIntro();
+  if(e.target.closest(".intro-actions")||e.target.closest(".intro-secondary")||e.target.closest("#introPause"))return;
+  if(slideI<SLIDES.length-1)showSlide(slideI+1);else dismissIntro();
 });
 showSlide(0);
 
 /* ================= navigation ================= */
-const VIEWS=[["home","الرئيسية","⌂"],["member","فضاء العضو","▦"],["door","الباب","◎"],["owner","صاحب الصالة","★"]];
+const VIEWS=[["home","الرئيسية","★"],["member","فضاء العضو","★"],["door","الباب","★"],["owner","صاحب الصالة","★"]];
 /* Two publishable versions of the same site:
    ?mode=member  -> regular user only (home + member space, no owner/door controls, locked)
    ?mode=owner   -> gym owner (everything, locked)
@@ -585,7 +613,7 @@ const VIEWS=[["home","الرئيسية","⌂"],["member","فضاء العضو","
 const lockedMode=["member","owner"].includes(new URLSearchParams(location.search).get("mode"))
   ?new URLSearchParams(location.search).get("mode"):null;
 let mode=lockedMode||"member";
-const allowedViews=()=>mode==="owner"&&isOwnerAccount()?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
+const allowedViews=()=>mode==="owner"&&canOwner()?VIEWS:VIEWS.filter(v=>v[0]==="home"||v[0]==="member");
 function renderNav(){
   const vs=allowedViews();
   $("topNav").innerHTML=vs.map(v=>`<button data-v="${v[0]}" onclick="go('${v[0]}')">${v[1]}</button>`).join("");
@@ -593,12 +621,22 @@ function renderNav(){
   document.body.dataset.mode=mode;
   const mb=$("modeBtn");
   mb.style.display=lockedMode?"none":"";
-  mb.textContent=mode==="owner"?"وضع العضو":"وضع صاحب الصالة ★";
+  mb.textContent=innerWidth<640?(mode==="owner"?"نسخة العضو":"صاحب الصالة ★"):(mode==="owner"?"بدل لنسخة العضو":"بدل لنسخة صاحب الصالة ★");
+  const badge=$("modeBadge");
+  if(badge)badge.textContent=(demoMode?"تجربة · ":"")+(mode==="owner"?"نسخة صاحب الصالة ★":"نسخة العضو");
+  const im=$("introMode");
+  if(im)im.textContent=lockedMode==="owner"?"نسخة صاحب الصالة ★ — الأعضاء والخلاص والتحكم"
+    :lockedMode==="member"?"نسخة العضو — كود QR والبرنامج والحجز"
+    :"جوج نسخ: العضو وصاحب الصالة — اختار ديالك";
   if(lockedMode){
     const other=lockedMode==="owner"?"enterMember":"enterOwner";
     const el=$(other);if(el)el.remove();
+    const otherDemo=lockedMode==="owner"?"demoMember":"demoOwner";
+    const de=$(otherDemo);if(de)de.remove();
     const keep=$(lockedMode==="owner"?"enterOwner":"enterMember");
-    if(keep)keep.textContent="دخول للصالة ★";
+    if(keep)keep.innerHTML=lockedMode==="owner"
+      ?"تسجيل الدخول كصاحب الصالة<small>الأعضاء · الخلاص كاش · التحكم الكامل</small>"
+      :"تسجيل الدخول كعضو ★<small>كود QR · البرنامج · حجز البوكس</small>";
   }
 }
 function applyMode(m,announce){
@@ -606,30 +644,46 @@ function applyMode(m,announce){
   const current=document.querySelector(".view.on");
   const cur=current?current.id.replace("view-",""):"home";
   go(allowedViews().some(v=>v[0]===cur)?cur:"home");
-  if(announce)toast(m==="owner"?"وضع صاحب الصالة — التحكم كامل عندك ★":"وضع العضو — هكذا كيشوفها العضو العادي 👤");
+  if(announce)toast(m==="owner"?"نسخة صاحب الصالة — التحكم كامل عندك ★":"نسخة العضو — هكذا كيشوفها العضو العادي");
 }
 function enterSite(m){
   intendedMode=m;intendedView=m==="owner"?"owner":"member";
   endIntro();
-  if(!currentUser){openAuth("login");return} /* email + password, then Gmail code */
+  if(demoMode){applyMode(m,false);go(intendedView);return}
+  if(!currentUser){openAuth("login");return} /* email + password, then 6-digit Gmail code */
   if(m==="owner"&&!isOwnerAccount()){
     toast(OWNER_DENIED);applyMode("member",false);go("member");return;
   }
   applyMode(m,false);go(intendedView);
 }
+function enterDemo(m){
+  if(!demoMode){realS=S;S=seed()} /* demo runs on fresh sample data in memory only */
+  demoMode=true;intendedMode=m;intendedView=m==="owner"?"owner":"member";
+  endIntro();closeAuth();updateAuthUI();
+  applyMode(m,false);go(intendedView);
+  vibrate([40,50,90]);
+  toast(m==="owner"?"تجربة صاحب الصالة: اللوحة كاملة ببيانات عرض محلية ★":"تجربة العضو: هادا كود QR والبرنامج والحجز ★");
+  if(pendingBooking){const id=pendingBooking;pendingBooking="";setTimeout(()=>{go("member");const c=S.classes.find(x=>x.id===id);if(c&&!c.booked.includes(me().name))bookClass(id)},80)}
+  if(selectedPlan)setTimeout(()=>toast("العرض المختار: "+selectedPlan+" — الخلاص كاش في الصالة، وصاحب الصالة كيفتح الاشتراك بعد الخلاص"),3400);
+}
+function exitDemo(){
+  demoMode=false;restoreRealData();closeModal();updateAuthUI();applyMode(lockedMode||"member",false);go("home");renderHome();
+  toast("خرجتي من وضع التجربة");
+}
 $("modeBtn").addEventListener("click",()=>{
   const target=mode==="owner"?"member":"owner";
+  if(demoMode){applyMode(target,true);go(target==="owner"?"owner":"member");return}
   if(!currentUser){intendedMode=target;intendedView=target==="owner"?"owner":"member";openAuth("login");return}
   if(target==="owner"&&!isOwnerAccount()){toast(OWNER_DENIED);vibrate([70,50,70]);return}
   applyMode(target,true);
 });
 renderNav();
 function go(v){
-  if((v==="owner"||v==="door")&&currentUser&&!isOwnerAccount()){
+  if((v==="owner"||v==="door")&&hasAccess()&&!canOwner()){
     toast(OWNER_DENIED);vibrate([70,50,70]);v="member";
   }
   if(!allowedViews().some(x=>x[0]===v))v="home";
-  if(v!=="home"&&!currentUser){intendedMode=mode;intendedView=v;openAuth("login");return}
+  if(v!=="home"&&!hasAccess()){intendedMode=mode;intendedView=v;openAuth("login");return}
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+v));
   document.querySelectorAll("[data-v]").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   window.scrollTo({top:0,behavior:reduced?"auto":"smooth"});vibrate(10);
@@ -637,6 +691,30 @@ function go(v){
   observeReveals();
 }
 
+/* ================= live-derived numbers + class dates ================= */
+const checkinsToday=()=>{const d=new Date();return S.checkins.filter(c=>{const t=new Date(c.time);return t.getFullYear()===d.getFullYear()&&t.getMonth()===d.getMonth()&&t.getDate()===d.getDate()})};
+const WEEKDAY_AR={"الأحد":0,"الاثنين":1,"الثلاثاء":2,"الأربعاء":3,"الخميس":4,"الجمعة":5,"السبت":6};
+const classDays=c=>String(c.day).split(/\s+و/).map(x=>WEEKDAY_AR[x.trim()]).filter(n=>n!==undefined);
+const weeklySessions=()=>S.classes.reduce((a,c)=>a+Math.max(1,classDays(c).length),0);
+function nextClassDate(c){
+  const days=classDays(c);if(!days.length)return null;
+  const parts=String(c.time||"18:00").split(":").map(Number);
+  const base=new Date();let best=null;
+  for(let add=0;add<8;add++){
+    const d=new Date(base.getFullYear(),base.getMonth(),base.getDate()+add,parts[0]||18,parts[1]||0);
+    if(days.includes(d.getDay())&&d.getTime()>Date.now()-30*60000){best=d;break}
+  }
+  return best;
+}
+const nextClassText=c=>{const d=nextClassDate(c);return d?("الحصة الجاية: "+Object.keys(WEEKDAY_AR).find(k=>WEEKDAY_AR[k]===d.getDay())+" "+fmtD(d.getTime())+" مع "+c.time):(c.day+" · "+c.time)};
+const spotsText=c=>{const left=Math.max(0,c.cap-c.booked.length);return left===0?"ما بقات حتى بلاصة":left===1?"باقية بلاصة وحدة من "+c.cap:left===2?"باقيين جوج بلايص من "+c.cap:"باقيين "+left+" بلايص من "+c.cap};
+function bookFromHome(id){
+  const c=S.classes.find(x=>x.id===id);if(!c)return;
+  if(hasAccess()){go("member");if(!c.booked.includes(me().name))setTimeout(()=>bookClass(id),60);return}
+  pendingBooking=id;intendedMode="member";intendedView="member";
+  openAuth("login");
+  authMsg("سجل الدخول ولا دخل تجريبياً، وغادي تتحجز ليك بلاصتك في "+c.name+" ("+nextClassText(c)+").","info");
+}
 /* ================= home ================= */
 $("mq").innerHTML=["STAR FITNESS ★","IRON","BOXING","NO CARD — JUST QR","DISCIPLINE","حديد · بوكس · انضباط"].map(t=>`<span>${t}</span>`).join("");
 const SPACES=[
@@ -644,7 +722,7 @@ const SPACES=[
  {img:"assets/images/photo-08.jpg",tag:"الأوزان الحرة",h:"الحديد والأوزان",p:"دمبلز وبارات مرتبين، وبلاصة واسعة للتمرين الحر"},
  {img:"assets/images/photo-09.webp",tag:"Boxing",h:"قاعة البوكس",p:"أكياس، قفازات، ومدرب كيتبعك في كل حصة"},
  {img:"assets/images/photo-10.jpg",tag:"الراحة",h:"الدوش والخزانة",p:"دوش سخون وخزانات، باش ترجع نقي بعد كل حصة"}];
-$("spaces").innerHTML=SPACES.map(s=>`<article class="space reveal"><img src="${s.img}" alt="${s.h}" loading="lazy"><div class="cap"><span class="chip red">${s.tag}</span><h3>${s.h}</h3><p>${s.p}</p></div></article>`).join("");
+$("spaces").innerHTML=SPACES.map(s=>`<article class="space" style="background-image:url('${s.img}')"><img src="${s.img}" alt="${s.h}" loading="eager" decoding="async" onerror="this.onerror=null;this.src=\'assets/images/photo-11.jpg\'"><div class="cap"><span class="chip red">${s.tag}</span><h3>${s.h}</h3><p>${s.p}</p></div></article>`).join("");
 document.querySelectorAll(".space").forEach(card=>{
   card.addEventListener("pointermove",e=>{if(reduced)return;const r=card.getBoundingClientRect();
     card.style.transform=`perspective(900px) rotateY(${((e.clientX-r.left)/r.width-.5)*-7}deg) rotateX(${((e.clientY-r.top)/r.height-.5)*7}deg)`});
@@ -660,18 +738,25 @@ function renderHome(){
   const active=S.members.filter(m=>daysLeft(m)>0&&!m.frozen).length;
   $("heroStats").innerHTML=`
     <div class="stat"><b class="num" data-count="${active}">0</b><span>عضو نشيط</span></div>
-    <div class="stat"><b class="num" data-count="${S.classes.length}">0</b><span>حصص بوكس في الأسبوع</span></div>
-    <div class="stat"><b class="num" data-count="${S.checkins.length}">0</b><span>دخلو اليوم بـ QR</span></div>
+    <div class="stat"><b class="num" data-count="${weeklySessions()}">0</b><span>حصص بوكس في الأسبوع</span></div>
+    <div class="stat"><b class="num" data-count="${checkinsToday().length}">0</b><span>دخلو اليوم بكود QR</span></div>
     <div class="stat"><b style="font-size:clamp(20px,2.6vw,26px)">6:00–23:00</b><span>مفتوح كل نهار</span></div>`;
   document.querySelectorAll("[data-count]").forEach(el=>countUp(el,+el.dataset.count,""));
-  $("priceCards").innerHTML=S.prices.map(p=>`<div class="price reveal in ${p.hot?"hot":""}">${p.hot?'<span class="badge-hot">الأكثر اختياراً ★</span>':""}
+  const monthly=(S.prices.find(p=>p.hot)||S.prices[0]||{amount:250}).amount;
+  $("priceCards").innerHTML=S.prices.map((p,i)=>{
+    const is3=p.per.includes("3"),saving=is3?monthly*3-p.amount:0;
+    return `<div class="price reveal in ${p.hot?"hot":""}">${p.hot?'<span class="badge-hot">الأكثر اختياراً ★</span>':""}
     <h3 style="margin:0 0 10px">${esc(p.name)}</h3>
-    <div class="amt-row"><span class="amt num">${p.amount}</span><b>درهم</b><span style="color:var(--mut)">${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","لـ3 شهور"))}</span></div>
-    <ul>${p.feats.map(f=>`<li>${esc(f)}</li>`).join("")}</ul>
-    <button class="btn ${p.hot?"":"ghost"}" style="width:100%" onclick="go('member')">بدا بهاد العرض</button></div>`).join("");
-  $("homeClasses").innerHTML=S.classes.map(c=>`<div class="row-item"><div class="avatar"><span class="glove">🥊</span></div>
-    <div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)} · <span class="num">${c.time}</span></span></div>
-    <span class="chip ${c.booked.length>=c.cap?"red":"green"}"><span class="num">${c.booked.length}/${c.cap}</span> بلاصة</span></div>`).join("");
+    <div class="amt-row"><span class="amt num">${p.amount}</span><b>درهم</b><span style="color:var(--mut)">${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","ديال 3 شهور"))}</span></div>
+    ${is3?`<p class="cash-note" style="margin:10px 0 0">يعني ${Math.round(p.amount/3)} درهم في الشهر. بلا هاد العرض: ${monthly} درهم × 3 شهور = ${monthly*3} درهم، فكتوفّر ${saving} درهم.</p>`:""}
+    <ul>${p.feats.map(f=>`<li>${esc(f.startsWith("توفير")?("توفير "+saving+" درهم على 3 شهور ديال عرض "+monthly+" درهم"):f)}</li>`).join("")}</ul>
+    <div class="cash-box">الخلاص كاش في الصالة عند صاحب الصالة، وهو اللي كيفتح ولا كيزيد الاشتراك بعد الخلاص</div></div>`}).join("");
+  $("homeClasses").innerHTML=S.classes.map(c=>{
+    const left=Math.max(0,c.cap-c.booked.length),mine=hasAccess()&&c.booked.includes(me().name);
+    return `<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div>
+    <div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)}<br>${esc(nextClassText(c))}<br>${esc(spotsText(c))}</span></div>
+    ${mine?'<span class="chip green">محجوزة ليك ✓</span>':left?`<button class="btn sm" onclick="bookFromHome('${c.id}')">احجز بلاصتي</button>`:'<span class="chip red">عمرات</span>'}
+    </div>`}).join("");
   $("homeTips").innerHTML=S.tips.slice(0,3).map(t=>`<div class="tip"><b>${esc(t.title)}</b> — ${esc(t.body)}</div>`).join("");
 }
 let io;
@@ -772,17 +857,18 @@ function renderMyProgram(){
           <button type="button" class="btn sm ghost" onclick="quickLogWeight(${i})">سجل الوزن</button>
         </div>
       </div>`}).join("")
-    :`<div class="rest-box"><b>نهار راحة 🌙</b>العضلة كتكبر في الراحة. إلا بغيتي تترينا، زيد تمرين من تحت.</div>`}`;
+    :`<div class="rest-box"><b>نهار راحة </b>العضلة كتكبر في الراحة. إلا بغيتي تترينا، زيد تمرين من تحت.</div>`}`;
 }
 function renderMember(){
   const m=me(),d=daysLeft(m);
   $("memberName").textContent=(authName()||m.name).split(" ")[0];
   $("memberAccount").innerHTML=currentUser
-    ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>`:"";
+    ?`<span class="chip green">الحساب: <bdi dir="ltr">${esc(currentUser.email)}</bdi> · الإيميل مؤكد ✓</span>`
+    :demoMode?'<span class="chip amber">وضع التجربة — بيانات عرض محلية، حتى اشتراك حقيقي ما مفتوح</span>':"";
   $("daysLeft").textContent=Math.max(0,d);
   $("expiryDate").textContent=fmtD(m.expiry);
   const st=$("subStatus");
-  if(m.frozen){st.textContent="الاشتراك مجمد ❄";st.className="chip amber"}
+  if(m.frozen){st.textContent="الاشتراك مجمد ";st.className="chip amber"}
   else if(d>0){st.textContent="الاشتراك خدام ✓";st.className="chip green"}
   else{st.textContent="سالي الاشتراك — جدد باش تدخل";st.className="chip red"}
   $("daysRing").style.strokeDashoffset=327*(1-Math.min(1,Math.max(0,d)/30));
@@ -792,8 +878,8 @@ function renderMember(){
   renderWeights();
   $("bookClasses").innerHTML=S.classes.map(c=>{
     const booked=c.booked.includes(m.name),full=c.booked.length>=c.cap;
-    return `<div class="row-item"><div class="avatar"><span class="glove">🥊</span></div>
-      <div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)} · <span class="num">${c.time}</span> · <span class="num">${c.booked.length}/${c.cap}</span></span></div>
+    return `<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div>
+      <div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)}<br>${esc(nextClassText(c))}<br>${esc(spotsText(c))}</span></div>
       ${booked?`<button class="btn sm green" onclick="bookClass('${c.id}')">محجوزة ✓ — إلغاء</button>`
               :full?'<span class="chip red">عمرات</span>'
               :`<button class="btn sm" onclick="bookClass('${c.id}')">احجز بلاصتي</button>`}</div>`}).join("");
@@ -823,7 +909,7 @@ function renderWeights(){
       <div class="w-stat"><b class="num">${last} kg</b><span>آخر وزن</span></div>
       <div class="w-stat"><b class="num" style="color:#ffcf5e">${best} kg</b><span>أحسن وزن ★</span></div>
     </div>
-    <p style="color:var(--mut);margin:4px 0 0">${diff>0?`زدتي <b class="num" style="color:#5eeaa0">+${diff.toFixed(1)} kg</b> ديال القوة في <bdi>${esc(weightEx)}</bdi> من أول تسجيل 💪`:diff<0?`نقصتي <b class="num">${diff.toFixed(1)} kg</b> على أول تسجيل — راجع النوم والأكل والبرنامج.`:`نفس الوزن ديال أول تسجيل — زيد شوية في الحصة الجاية.`}</p>`;
+    <p style="color:var(--mut);margin:4px 0 0">${diff>0?`زدتي <b class="num" style="color:#5eeaa0">+${diff.toFixed(1)} kg</b> ديال القوة في <bdi>${esc(weightEx)}</bdi> من أول تسجيل ★`:diff<0?`نقصتي <b class="num">${diff.toFixed(1)} kg</b> على أول تسجيل — راجع النوم والأكل والبرنامج.`:`نفس الوزن ديال أول تسجيل — زيد شوية في الحصة الجاية.`}</p>`;
   $("weightHistory").innerHTML=`<h4 style="margin:16px 0 10px">تاريخ الأوزان — <bdi>${esc(weightEx)}</bdi></h4>`+
     w.slice().reverse().slice(0,8).map(p=>{
       const idx=m.weights.indexOf(p);
@@ -838,7 +924,7 @@ function quickLogWeight(i){
   if(!e||!(kg>0)){toast("دخل الوزن بالكيلو أولاً");input.focus();return}
   logWeight(me(),e.name,kg);e.done=true;weightEx=e.name;
   save();renderMember();vibrate([30,40,60]);
-  toast("تسجل "+kg+" kg في "+e.name+" 💪");
+  toast("تسجل "+kg+" kg في "+e.name+" ★");
 }
 function applyMyTemplate(i){
   const k=TEMPLATE_KEYS[i];
@@ -858,19 +944,22 @@ $("addExForm").addEventListener("submit",e=>{e.preventDefault();
 $("addWeightForm").addEventListener("submit",e=>{e.preventDefault();
   const kg=parseFloat($("wKg").value);if(!(kg>0))return;
   logWeight(me(),weightEx,kg);$("wKg").value="";save();renderMember();vibrate([30,40,60]);
-  toast("تسجل "+kg+" kg في "+weightEx+" — كمل هكذا 💪")});
+  toast("تسجل "+kg+" kg في "+weightEx+" — كمل هكذا ★")});
 function bookClass(id){
   const c=S.classes.find(x=>x.id===id),m=me(),i=c.booked.indexOf(m.name);
   if(i>=0){c.booked.splice(i,1);toast("تلغى الحجز ديال "+c.name);vibrate(20)}
-  else{c.booked.push(m.name);toast("تحجزات بلاصتك في "+c.name+" 🥊");vibrate([40,50,40,50,90]);burst(innerWidth/2,innerHeight*.6)}
+  else{c.booked.push(m.name);toast("تحجزات بلاصتك في "+c.name+" B");vibrate([40,50,40,50,90]);burst(innerWidth/2,innerHeight*.6)}
   save();renderMember();
 }
-function renewMe(){
-  const m=me();m.expiry=Math.max(now(),m.expiry)+30*DAY;m.frozen=false;
-  S.payments.unshift({id:"p"+now(),member:m.name,amount:250,date:now(),method:"كاش"});
-  save();renderMember();vibrate([50,60,50,60,140]);beep(true);burst(innerWidth/2,innerHeight*.45);
-  toast("تجدد الاشتراك — QR جديد واجد ★");
+function requestRenewal(){
+  const m=me();
+  openModal(`<h3>التجديد كيكون كاش في الصالة</h3>
+    <p style="color:var(--mut);line-height:1.95">الاشتراك ديالك ${daysLeft(m)>0?"باقي ليه "+daysLeft(m)+" نهار":"سالا"} وكيسالي في <span class="num">${fmtD(m.expiry)}</span>.</p>
+    <p style="color:var(--mut);line-height:1.95">ما كاين لا خلاص بالبانكا لا تفعيل من الموقع: خلّص <b style="color:#ffcf5e">كاش عند صاحب الصالة</b>، وهو اللي غادي يزيد ليك الشهور من لوحة التحكم ديالو، وغادي يتجدد كود QR ديالك مباشرة.</p>
+    <button class="btn" style="width:100%;margin-top:12px" onclick="closeModal()">فهمت — غادي نخلص كاش في الصالة</button>`);
+  vibrate(20);
 }
+const renewMe=requestRenewal;
 
 /* ================= door ================= */
 function renderDoor(){
@@ -878,7 +967,7 @@ function renderDoor(){
   renderCheckins();
 }
 function renderCheckins(){
-  $("todayCheckins").innerHTML=S.checkins.length?S.checkins.slice(0,8).map(c=>`
+  $("todayCheckins").innerHTML=checkinsToday().length?checkinsToday().slice(0,8).map(c=>`
     <div class="row-item"><div class="avatar">${initials(c.name)}</div>
     <div class="grow"><b>${esc(c.name)}</b><span>دخل مع <span class="num">${fmtT(c.time)}</span></span></div>
     <span class="chip green">دخل ✓</span></div>`).join(""):'<p style="color:var(--mut)">حتى واحد ما دخل اليوم بعد.</p>';
@@ -897,13 +986,28 @@ function scanDoor(forceExpired){
   }else{
     box.className="no";
     box.innerHTML=`<div class="avatar" style="background:linear-gradient(140deg,#555,#222)">${initials(m.name)}</div>
-      <div class="big" style="color:#ff8a83">${m.frozen&&!forceExpired?"الاشتراك مجمد ❄":"سالي الاشتراك ✕"}</div>
+      <div class="big" style="color:#ff8a83">${m.frozen&&!forceExpired?"الاشتراك مجمد ":"سالي الاشتراك ✕"}</div>
       <p style="margin:0;color:#f3d2d0">${esc(m.name)} · سالا في <span class="num">${fmtD(forceExpired?now()-2*DAY:m.expiry)}</span></p>
       <p style="color:#ffb3ae;font-weight:800">خاص التجديد قبل الدخول — صاحب الصالة يقدر يجدد ليك في الحين.</p>
-      <button class="btn" onclick="renewMember('${m.id}');scanDoor(false)">جدد ليه دابا ودخلو</button>`;
+      <button class="btn" onclick="confirmCashRenew('${m.id}',true)">تخلص كاش — جدد ليه ودخلو</button>`;
     vibrate([90,70,90,70,220]);beep(false);
   }
   renderCheckins();
+}
+function confirmCashRenew(id,scanAfter){
+  const m=S.members.find(x=>x.id===id);if(!m)return;
+  const amount=m.plan.includes("3 شهور")?600:250;
+  openModal(`<h3>تأكيد الخلاص كاش</h3>
+    <p style="color:var(--mut);line-height:1.95">واش <b style="color:#fff">${esc(m.name)}</b> خلّص ليك <b style="color:#ffcf5e">${amount} درهم كاش</b> في الصالة؟ غير ملي تأكد الخلاص غادي يتزاد ليه شهر ويتسجل في الخلاص.</p>
+    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+      <button class="btn" style="flex:1" onclick="doCashRenew('${id}',${scanAfter?"true":"false"})">آه، تخلص كاش — زيد شهر</button>
+      <button class="btn ghost" style="flex:1" onclick="closeModal()">لا، ما تخلصش بعد</button>
+    </div>`);
+}
+function doCashRenew(id,scanAfter){
+  closeModal();renewMember(id);
+  if(scanAfter)scanDoor(false);
+  else if(document.querySelector("#view-owner.on"))renderOwner();
 }
 function renewMember(id){
   const m=S.members.find(x=>x.id===id);if(!m)return;
@@ -914,7 +1018,7 @@ function renewMember(id){
 
 /* ================= owner ================= */
 let ownerTab="alerts";
-const OTABS=[["alerts","⚠️ قربو يساليو"],["today","اليوم"],["members","الأعضاء"],["programs","🏋️ برامج الأعضاء"],["payments","الخلاص"],["control","التحكم"]];
+const OTABS=[["alerts"," قربو يساليو"],["today","اليوم"],["members","الأعضاء"],["programs"," برامج الأعضاء"],["payments","الخلاص"],["control","التحكم"]];
 function waLink(m){
   const phone="212"+m.phone.replace(/^0/,"").replace(/\D/g,"");
   const txt=`السلام ${m.name.split(" ")[0]}، معاك Star Fitness ★ الاشتراك ديالك ${daysLeft(m)>0?"غادي يسالي بعد "+daysLeft(m)+" نهار":"سالا"} (${fmtD(m.expiry)}). مرحباً بيك تجدد في الصالة ولا جاوبنا هنا.`;
@@ -922,7 +1026,7 @@ function waLink(m){
 }
 function memberRow(m,actions){
   const d=daysLeft(m);
-  const chip=m.frozen?'<span class="chip amber">مجمد ❄</span>':d<0?'<span class="chip red">سالا</span>':d<=7?`<span class="chip amber">باقي <span class="num">${d}</span> نهار</span>`:`<span class="chip green">باقي <span class="num">${d}</span> نهار</span>`;
+  const chip=m.frozen?'<span class="chip amber">مجمد </span>':d<0?'<span class="chip red">سالا</span>':d<=7?`<span class="chip amber">باقي <span class="num">${d}</span> نهار</span>`:`<span class="chip green">باقي <span class="num">${d}</span> نهار</span>`;
   return `<div class="row-item"><div class="avatar">${initials(m.name)}</div>
     <div class="grow"><b>${esc(m.name)}</b><span>${esc(m.plan)} · كيسالي <span class="num">${fmtD(m.expiry)}</span><br><span class="num" dir="ltr">${esc(m.phone)}</span></span></div>
     ${chip}${actions||""}</div>`;
@@ -935,24 +1039,24 @@ function renderOwner(){
     <div class="kpi"><b class="num">${active}</b><span>عضو نشيط</span></div>
     <div class="kpi"><b class="num" style="color:#ffcf5e">${expiring.length}</b><span>قربو يساليو (7 أيام)</span></div>
     <div class="kpi"><b class="num">${monthRev.toLocaleString("fr-FR")} <small style="font-size:15px">درهم</small></b><span>مداخيل آخر 30 نهار</span></div>
-    <div class="kpi"><b class="num">${S.checkins.length}</b><span>دخلو اليوم بـ QR</span></div>`;
+    <div class="kpi"><b class="num">${checkinsToday().length}</b><span>دخلو اليوم بكود QR</span></div>`;
   $("ownerTabs").innerHTML=OTABS.map(t=>`<button class="${ownerTab===t[0]?"on":""}" onclick="ownerTab='${t[0]}';renderOwner();vibrate(10)">${t[1]}</button>`).join("");
   const B=$("ownerBody");
   if(ownerTab==="alerts"){
     B.innerHTML=`<div class="panel"><h3>قربو يساليو — صيفط ليهم تذكير</h3>
       <p class="hint">ضغطة وحدة كتحل واتساب بميساج واجد فيه الاسم وتاريخ الانتهاء.</p>
       ${expiring.length?expiring.sort((a,b)=>daysLeft(a)-daysLeft(b)).map(m=>memberRow(m,
-        `<a class="wa" href="${waLink(m)}" target="_blank" rel="noopener" onclick="vibrate(25)">واتساب 💬</a>
-         <button class="mini-btn" onclick="renewMember('${m.id}');renderOwner()">جدد شهر</button>`)).join("")
+        `<a class="wa" href="${waLink(m)}" target="_blank" rel="noopener" onclick="vibrate(25)">واتساب </a>
+         <button class="mini-btn" onclick="confirmCashRenew('${m.id}',false)">تخلص كاش — جدد شهر</button>`)).join("")
         :'<p style="color:var(--mut)">حتى واحد ما قرب يسالي. كلشي مزيان ✓</p>'}</div>`;
   }
   else if(ownerTab==="today"){
     const booked=S.classes.flatMap(c=>c.booked.map(n=>({n,c:c.name,time:c.time})));
     B.innerHTML=`<div class="grid g2" style="align-items:start">
-      <div class="panel"><h3>دخلو اليوم (${S.checkins.length})</h3><p class="hint">من سكان QR في الباب.</p>
-        ${S.checkins.map(c=>`<div class="row-item"><div class="avatar">${initials(c.name)}</div><div class="grow"><b>${esc(c.name)}</b><span><span class="num">${fmtT(c.time)}</span></span></div><span class="chip green">✓</span></div>`).join("")||'<p style="color:var(--mut)">حتى واحد بعد.</p>'}</div>
+      <div class="panel"><h3>دخلو اليوم (${checkinsToday().length})</h3><p class="hint">من سكان QR في الباب.</p>
+        ${checkinsToday().map(c=>`<div class="row-item"><div class="avatar">${initials(c.name)}</div><div class="grow"><b>${esc(c.name)}</b><span><span class="num">${fmtT(c.time)}</span></span></div><span class="chip green">✓</span></div>`).join("")||'<p style="color:var(--mut)">حتى واحد بعد.</p>'}</div>
       <div class="panel"><h3>حجوزات البوكس (${booked.length})</h3><p class="hint">شكون حاجز في كل حصة.</p>
-        ${S.classes.map(c=>`<div class="row-item"><div class="avatar"><span class="glove">🥊</span></div><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)} · <span class="num">${c.time}</span></span></div><span class="chip ${c.booked.length>=c.cap?"red":"green"}"><span class="num">${c.booked.length}/${c.cap}</span></span></div>`).join("")}</div></div>`;
+        ${S.classes.map(c=>`<div class="row-item"><div class="avatar"><span class="glove" aria-hidden="true">B</span></div><div class="grow"><b>${esc(c.name)}</b><span>${esc(c.day)} · <span class="num">${c.time}</span></span></div><span class="chip ${c.booked.length>=c.cap?"red":"green"}"><span class="num">${c.booked.length}/${c.cap}</span></span></div>`).join("")}</div></div>`;
   }
   else if(ownerTab==="members"){
     B.innerHTML=`<div class="panel"><h3>الأعضاء (${S.members.length})</h3>
@@ -969,7 +1073,7 @@ function renderOwner(){
   else if(ownerTab==="payments"){
     B.innerHTML=`<div class="panel"><h3>سجل الخلاص</h3><p class="hint">كل تجديد كيتسجل هنا بوحدو.</p>
       <div style="margin-bottom:16px"><button class="mini-btn" onclick="exportCSV('payments')">تصدير CSV</button></div>
-      ${S.payments.slice(0,20).map(p=>`<div class="row-item"><div class="avatar">💵</div>
+      ${S.payments.slice(0,20).map(p=>`<div class="row-item"><div class="avatar">د</div>
         <div class="grow"><b>${esc(p.member)}</b><span><span class="num">${fmtD(p.date)}</span> · ${esc(p.method)}</span></div>
         <b class="num" style="color:#5eeaa0">${p.amount} درهم</b></div>`).join("")}</div>`;
   }
@@ -978,7 +1082,7 @@ function renderOwner(){
     <div class="grid g2" style="align-items:start">
       <div class="panel"><h3>الأثمنة</h3><p class="hint">بدل الثمن هنا وغادي يتبدل في الواجهة عند الأعضاء مباشرة.</p>
         ${S.prices.map((p,i)=>`<div class="field"><label>${esc(p.name)}</label>
-          <div class="price-field-row"><input type="number" id="price${i}" value="${p.amount}" min="0"><span>درهم ${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","لـ3 شهور"))}</span></div></div>`).join("")}
+          <div class="price-field-row"><input type="number" id="price${i}" value="${p.amount}" min="0"><span>درهم ${esc(p.per.replace("/ شهر","في الشهر").replace("/ 3 شهور","ديال 3 شهور"))}</span></div></div>`).join("")}
         <button class="btn sm" onclick="savePrices()">حفظ الأثمنة</button></div>
       <div class="panel"><h3>نصيحة جديدة للأعضاء</h3><p class="hint">كتبان مباشرة في الواجهة وفضاء العضو.</p>
         <div class="field"><label>العنوان</label><input id="tipTitle" placeholder="مثال: الترطيب"></div>
@@ -997,7 +1101,7 @@ function renderOwner(){
       <div class="panel"><h3>البرامج الواجدة والبيانات</h3><p class="hint">برامج أسبوعية واجدة من <bdi>Monday</bdi> حتى <bdi>Sunday</bdi>: العضو يقدر يختار واحد، ونتا تقدر تطبق أي واحد على أي عضو بوحدو من تبويب «برامج الأعضاء».</p>
         ${TEMPLATE_KEYS.map(k=>{const w=WEEK_TEMPLATES[k]();const days=DAYS.filter(d=>w[d.id].length);const n=days.reduce((a,d)=>a+w[d.id].length,0);
           return `<div class="row-item"><div class="grow"><b>${esc(k)}</b><span>${days.map(d=>d.en).join(" · ")}</span></div><span class="chip"><span class="num">${days.length}</span> أيام · <span class="num">${n}</span> تمرين</span></div>`}).join("")}
-        <button class="btn sm" style="margin-top:6px" onclick="ownerTab='programs';renderOwner()">بدل برنامج عضو بوحدو 🏋️</button>
+        <button class="btn sm" style="margin-top:6px" onclick="ownerTab='programs';renderOwner()">بدل برنامج عضو بوحدو </button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
           <button class="mini-btn" onclick="exportCSV('members')">نسخة الأعضاء CSV</button>
           <button class="mini-btn" onclick="exportCSV('payments')">نسخة الخلاص CSV</button>
@@ -1024,7 +1128,7 @@ function renderOwnerPrograms(B){
     .sort((a,b)=>b.w.date-a.w.date).slice(0,6);
   B.innerHTML=`
   <div class="panel">
-    <h3>برنامج كل عضو بوحدو 🏋️</h3>
+    <h3>برنامج كل عضو بوحدو </h3>
     <p class="hint">اختار العضو، من بعد اختار النهار من <bdi>Monday</bdi> حتى <bdi>Sunday</bdi> وبدل ليه التمارين والمجموعات والتكرارات والوزن المستهدف. التبديل كيبان غير عند هاد العضو في فضاء العضو ديالو، ماشي عند الأعضاء الآخرين.</p>
     <div class="field"><label for="progMemberSelect">العضو</label>
       <select id="progMemberSelect" onchange="selectProgMember(this.value)">
@@ -1124,10 +1228,10 @@ function ownerAddEx(ev){
 }
 function memberActions(m){
   return `<div style="display:flex;gap:6px;flex-wrap:wrap">
-    <a class="wa" href="${waLink(m)}" target="_blank" rel="noopener">💬</a>
-    <button class="mini-btn" onclick="openMemberProgram('${m.id}')">🏋️ البرنامج ديالو</button>
-    <button class="mini-btn" onclick="renewMember('${m.id}');renderOwner()">جدد</button>
-    <button class="mini-btn" onclick="toggleFreeze('${m.id}')">${m.frozen?"فك التجميد":"تجميد ❄"}</button>
+    <a class="wa" href="${waLink(m)}" target="_blank" rel="noopener"></a>
+    <button class="mini-btn" onclick="openMemberProgram('${m.id}')"> البرنامج ديالو</button>
+    <button class="mini-btn" onclick="confirmCashRenew('${m.id}',false)">تخلص كاش — جدد</button>
+    <button class="mini-btn" onclick="toggleFreeze('${m.id}')">${m.frozen?"فك التجميد":"تجميد "}</button>
     <button class="mini-btn" onclick="memberForm('${m.id}')">تعديل</button>
     <button class="mini-btn danger" onclick="delMember('${m.id}')">حذف</button></div>`;
 }
@@ -1137,10 +1241,10 @@ function filterMembers(q){
     .map(m=>memberRow(m,memberActions(m))).join("")||'<p style="color:var(--mut)">ما لقينا حتى عضو بهاد البحث.</p>';
 }
 function toggleFreeze(id){const m=S.members.find(x=>x.id===id);m.frozen=!m.frozen;save();renderOwner();vibrate(25);
-  toast(m.frozen?"تجمد اشتراك "+m.name+" ❄":"تفك تجميد "+m.name+" ✓")}
+  toast(m.frozen?"تجمد اشتراك "+m.name+" ":"تفك تجميد "+m.name+" ✓")}
 function delMember(id){
   const m=S.members.find(x=>x.id===id);
-  openModal(`<h3>حذف ${esc(m.name)}؟</h3><p style="color:var(--mut)">غادي يتحذف العضو وQR ديالو نهائياً. هاد العملية ما كترجعش.</p>
+  openModal(`<h3>حذف ${esc(m.name)}؟</h3><p style="color:var(--mut)">غادي يتحذف العضو وكود QR ديالو نهائياً. هاد العملية ما كترجعش.</p>
     <div style="display:flex;gap:10px;margin-top:20px"><button class="btn" style="flex:1" onclick="confirmDel('${id}')">آه، حذف</button>
     <button class="btn ghost" style="flex:1" onclick="closeModal()">لا، خليه</button></div>`);
 }
@@ -1153,7 +1257,7 @@ function memberForm(id){
       <div class="field"><label>نمرة واتساب</label><input id="fPhone" required dir="ltr" style="text-align:left" value="${m?esc(m.phone):""}" placeholder="06xxxxxxxx"></div>
       <div class="field"><label>العرض</label><select id="fPlan">${S.prices.map(p=>`<option ${m&&m.plan===p.name?"selected":""}>${esc(p.name)}</option>`).join("")}</select></div>
       ${m?"":'<div class="field"><label>مدة الاشتراك (أيام)</label><input id="fDays" type="number" value="30" min="1" max="365"></div>'}
-      <p style="color:var(--mut);font-size:14px;margin:2px 0 16px">🔒 الخصوصية: ما كنطلبوش وما كنخزنوش تصويرة العضو. التسجيل غير بالاسم والنمرة، والدخول بـ QR.</p>
+      <p style="color:var(--mut);font-size:14px;margin:2px 0 16px"> الخصوصية: ما كنطلبوش وما كنخزنوش تصويرة العضو. التسجيل غير بالاسم والنمرة، والدخول بكود QR في تلفونك.</p>
       <button class="btn" style="width:100%" type="submit">${m?"حفظ التعديل":"سجل العضو وصيفط ليه الرابط"}</button>
     </form>`);
   $("mForm").addEventListener("submit",e=>{e.preventDefault();
@@ -1169,7 +1273,7 @@ function memberForm(id){
       openModal(`<h3>تسجل ${esc(nm.name)} ★</h3>
         <p style="color:var(--mut)">دابا صيفط ليه الرابط ديالو في واتساب باش يلقى QR ديالو في تلفونو:</p>
         <a class="wa" style="width:100%;justify-content:center;padding:15px" target="_blank" rel="noopener"
-           href="https://wa.me/212${nm.phone.replace(/^0/,"").replace(/\D/g,"")}?text=${encodeURIComponent("مرحباً "+nm.name.split(" ")[0]+"، مرحباً بيك في Star Fitness ★ هادا الرابط ديالك فيه QR الدخول والبرنامج ديالك. الاشتراك ديالك خدام حتى "+fmtD(nm.expiry)+".")}">صيفط في واتساب 💬</a>
+           href="https://wa.me/212${nm.phone.replace(/^0/,"").replace(/\D/g,"")}?text=${encodeURIComponent("مرحباً "+nm.name.split(" ")[0]+"، مرحباً بيك في Star Fitness ★ هادا الرابط ديالك فيه QR الدخول والبرنامج ديالك. الاشتراك ديالك خدام حتى "+fmtD(nm.expiry)+".")}">صيفط في واتساب </a>
         <button class="btn ghost" style="width:100%;margin-top:10px" onclick="closeModal()">ساليت</button>`);
     }});
 }
@@ -1183,6 +1287,7 @@ function addTip(){
   S.tips.unshift({title:t,body:b});save();renderOwner();vibrate([30,40,60]);toast("تنشرات النصيحة عند الأعضاء ✓");
 }
 function exportCSV(kind){
+  if(demoMode){toast("التصدير ما خدامش في وضع التجربة — سجل الدخول كصاحب الصالة");vibrate([60,40,60]);return}
   let rows;
   if(kind==="members")rows=[["الاسم","الهاتف","العرض","تاريخ الانتهاء","الأيام الباقية","الحالة"],
     ...S.members.map(m=>[m.name,m.phone,m.plan,fmtD(m.expiry),daysLeft(m),m.frozen?"مجمد":daysLeft(m)>0?"نشيط":"سالا"])];
@@ -1203,7 +1308,7 @@ function resetDemo(){
 /* Isolate Latin tokens and numbers inside Arabic text so punctuation,
    times and prices never detach or reverse. */
 (function(){
-  const re=/(\d{2}\/\d{2}\/\d{4}|\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?|\d+\/\d+|QR|CSV|\d+(?:[.,]\d+)?)/g;
+  const re=/(\d{2}\/\d{2}\/\d{4}|\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?|\d+\/\d+|Gmail|Spam|Promotions|Boxing|QR|CSV|\d+(?:[.,]\d+)?)/g;
   let busy=false;
   function fix(root){
     if(busy)return;busy=true;
@@ -1217,9 +1322,14 @@ function resetDemo(){
     nodes.forEach(n=>{
       const frag=document.createDocumentFragment();let last=0,m;re.lastIndex=0;
       while((m=re.exec(n.nodeValue))){
-        frag.appendChild(document.createTextNode(n.nodeValue.slice(last,m.index)));
+        let before=n.nodeValue.slice(last,m.index);
+        if(before&&/[\u0600-\u06FF]$/.test(before))before+=" ";
+        frag.appendChild(document.createTextNode(before));
         const b=document.createElement("bdi");b.textContent=m[0];frag.appendChild(b);
         last=m.index+m[0].length;
+        if(last<n.nodeValue.length&&/^[\u0600-\u06FF]/.test(n.nodeValue.slice(last))){
+          frag.appendChild(document.createTextNode(" "));
+        }
       }
       frag.appendChild(document.createTextNode(n.nodeValue.slice(last)));
       n.parentNode.replaceChild(frag,n);
